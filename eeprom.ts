@@ -57,7 +57,9 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
             return Buffer.create(size)
     }
 
-    //% group="EEPROM lesen in Buffer" subcategory="EEPROM" color="#FF7F3F"
+
+
+    //% group="EEPROM vergleichen mit Byte" subcategory="EEPROM" color="#FF7F3F"
     //% block="ab Adresse %startadresse Länge %size zählen %byte || %i2c" weight=4
     //% startadresse.shadow=hex16
     //% byte.min=0 byte.max=255 byte.defl=255
@@ -73,6 +75,26 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
         }
         return count
     }
+
+    //% group="EEPROM vergleichen mit Byte" subcategory="EEPROM" color="#FF7F3F"
+    //% block="ab Adresse %startadresse Länge %size finden %byte || %i2c" weight=3
+    //% startadresse.shadow=hex16
+    //% byte.min=0 byte.max=255 byte.defl=255
+    //% inlineInputMode=inline
+    export function eeprom_find(startadresse: number, size: number, byte: number, i2c = eI2Ceeprom.EEPROM_x50) {
+        if (eeprom_connected(i2c) && size > 0 && between(startadresse, 0, 65536 - size)) {
+            let bu = eeprom_read(startadresse, size, i2c)
+            for (let off = 0; off < bu.length; off++) {
+                if (bu.getUint8(off) == byte)
+                    return off
+            }
+        }
+        return -1
+    }
+
+
+
+
 
 
     // ========== group="EEPROM schreiben (16 Bit Adresse: 0..65535)" subcategory="EEPROM" color="#FF7F3F"
@@ -96,7 +118,7 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
 
 
     //% group="EEPROM schreiben (16 Bit Adresse: 0..65535)" subcategory="EEPROM" color="#FF7F3F"
-    //% block="Adresse %startadresse Buffer %buffer teilen in Pages" weight=3
+    //% block="Adresse %startadresse Buffer %buffer teilen in Pages[]" weight=3
     //% startadresse.shadow=hex16
     export function eeprom_split_buffer(startadresse: number, buffer: Buffer): Buffer[] {
         let buffer_array: Buffer[] = []
