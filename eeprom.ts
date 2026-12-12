@@ -16,7 +16,7 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
         EEPROM_x50 = 0x50, EEPROM_x51 = 0x51, EEPROM_x52 = 0x52, EEPROM_x53 = 0x53,
         EEPROM_x54 = 0x54, EEPROM_x55 = 0x55, EEPROM_x56 = 0x56, EEPROM_x57 = 0x57
     }
-    export enum eEEPROM_Startadresse { F800 = 0xF800, FC00 = 0xFC00, F000 = 0xF000, F400 = 0xF400 }
+    //  export enum eEEPROM_Startadresse { F800 = 0xF800, FC00 = 0xFC00, F000 = 0xF000, F400 = 0xF400 }
 
     const eeprom_pagesize = 128
     let q_i2c_eeprom_connected: boolean[] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined]
@@ -59,12 +59,14 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
 
 
 
+    // ========== group="EEPROM vergleichen mit Byte" subcategory="EEPROM" color="#FF7F3F"
+
     //% group="EEPROM vergleichen mit Byte" subcategory="EEPROM" color="#FF7F3F"
     //% block="ab Adresse %startadresse Länge %size zählen %byte || %i2c" weight=4
     //% startadresse.shadow=hex16
     //% byte.min=0 byte.max=255 byte.defl=255
     //% inlineInputMode=inline
-    export function eeprom_count(startadresse: number, size: number, byte: number, i2c = eI2Ceeprom.EEPROM_x50) {
+    export function eeprom_count(startadresse: number, size: number, byte: number, i2c = eI2Ceeprom.EEPROM_x50): number {
         let count = 0
         if (eeprom_connected(i2c) && size > 0 && between(startadresse, 0, 65536 - size)) {
             let bu = eeprom_read(startadresse, size, i2c)
@@ -81,7 +83,7 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
     //% startadresse.shadow=hex16
     //% byte.min=0 byte.max=255 byte.defl=255
     //% inlineInputMode=inline
-    export function eeprom_find(startadresse: number, size: number, byte: number, i2c = eI2Ceeprom.EEPROM_x50) {
+    export function eeprom_find(startadresse: number, size: number, byte: number, i2c = eI2Ceeprom.EEPROM_x50): number {
         if (eeprom_connected(i2c) && size > 0 && between(startadresse, 0, 65536 - size)) {
             let bu = eeprom_read(startadresse, size, i2c)
             for (let off = 0; off < bu.length; off++) {
@@ -144,25 +146,6 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
         }
         return buffer_array
     }
-
-
-    /*
-     // group="EEPROM schreiben (16 Bit Adresse: 0..65535)" subcategory="EEPROM" color="#FF7F3F"
-     // block="Page %x16 %x2 löschen mit %byte || %i2c" weight=1
-     // byte.min=0 byte.max=255 byte.defl=255
-     // inlineInputMode=inline
-     export function eeprom_write_page(x16: eHEX8bit, x2: eH2, byte: number, i2c = eI2Ceeprom.EEPROM_x50): boolean {
-         if (eeprom_connected(i2c)) {
-             let bu = Buffer.create(130)
-             bu.setNumber(NumberFormat.UInt16BE, 0, (x16 << 8) + x2)
-             bu.fill(byte, 2, 128)
-             pins.i2cWriteBuffer(i2c, bu)
-             basic.pause(50) // All EEPROMs seem to have a max write time of 5ms
-             return true
-         } else
-             return false
-     }
-  */
 
 
 
