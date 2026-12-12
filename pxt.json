@@ -20,9 +20,9 @@
         "joystick.ts",
         "rtc.ts",
         "gpio.ts",
+        "eeprom.ts",
         "wattmeter.ts",
-        "voice.ts",
-        "eeprom.ts"
+        "voice.ts"
     ],
     "testFiles": [
         "test.ts"
