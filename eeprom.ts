@@ -70,7 +70,7 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
 
 
     //% group="EEPROM schreiben (16 Bit Adresse: 0..65535)" subcategory="EEPROM" color="#FF7F3F"
-    //% block="Buffer Array %startadresse Buffer %buffer" weight=1
+    //% block="Adresse %startadresse Buffer %buffer teilen in Pages" weight=3
     //% startadresse.shadow=hex16
     export function eeprom_split_buffer(startadresse: number, buffer: Buffer): Buffer[] {
         let buffer_array: Buffer[] = []
@@ -98,7 +98,42 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
     }
 
 
+   /*
+    // group="EEPROM schreiben (16 Bit Adresse: 0..65535)" subcategory="EEPROM" color="#FF7F3F"
+    // block="Page %x16 %x2 löschen mit %byte || %i2c" weight=1
+    // byte.min=0 byte.max=255 byte.defl=255
+    // inlineInputMode=inline
+    export function eeprom_write_page(x16: eHEX8bit, x2: eH2, byte: number, i2c = eI2Ceeprom.EEPROM_x50): boolean {
+        if (eeprom_connected(i2c)) {
+            let bu = Buffer.create(130)
+            bu.setNumber(NumberFormat.UInt16BE, 0, (x16 << 8) + x2)
+            bu.fill(byte, 2, 128)
+            pins.i2cWriteBuffer(i2c, bu)
+            basic.pause(50) // All EEPROMs seem to have a max write time of 5ms
+            return true
+        } else
+            return false
+    }
+ */
 
+
+
+    //% group="EEPROM 512 Page-Adressen je 128 Byte" subcategory="EEPROM" color="#FF7F3F"
+    //% block="Page %x16 %x2"
+    export function page(x16: eHEX8bit, x2: eH2) {
+        return (x16 << 8) + x2
+    }
+
+    // HEX Parameter 128 Byte
+
+    export enum eH2 {
+        //% block="00"
+        x00 = 0x00,
+        //% block="80"
+        x80 = 0x80
+    }
+
+/* 
     // I2C EEPROM lesen -> in Buffer
     function i2cReadEEPROM(startadresse: number, size: number, i2c = eI2Ceeprom.EEPROM_x50): Buffer {
         if (eeprom_connected(i2c) && size > 0 && between(startadresse, 0, 65536 - size)) {
@@ -143,21 +178,6 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
     //% adr.shadow=hex16
     export function progEEPROM(adr: number, bytes: Buffer, i2c = eI2Ceeprom.EEPROM_x50) {
         return i2cWriteEEPROM(adr, bytes, i2c)
-    }
-
-    //% group="EEPROM 512 Page-Adressen je 128 Byte" color="#FF7F3F" subcategory="EEPROM"
-    //% block="Page %x16 %x2"
-    export function page(x16: eHEX8bit, x2: eH2) {//x4: H4, x3: H3, x2: H2
-        return x16 + x2
-    }
-
-    // HEX Parameter 128 Byte
-
-    export enum eH2 {
-        //% block="00"
-        x00 = 0x00,
-        //% block="80"
-        x80 = 0x80
-    }
+    } */
 
 } // eeprom.ts

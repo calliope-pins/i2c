@@ -122,6 +122,22 @@ namespace i2c { // buffer.ts
         return buffer.length
     }
 
+
+
+    //% group="Buffer Funktionen" subcategory=Buffer
+    //% block="Buffer %buffer .fill(value %byte || offset %offset length %length)" weight=7
+    //% byte.min=0 byte.max=255
+    //% offset.defl=0
+    //% inlineInputMode=inline
+    export function buffer_fill(buffer: Buffer, byte: number, offset = 0, length?: number) {
+        if (length === undefined)
+            buffer.fill(byte, offset)
+        else
+            buffer.fill(byte, offset, length)
+    }
+
+
+
     //% group="Buffer Funktionen" subcategory=Buffer
     //% block="Buffer %buffer .concat(other %other)" weight=6
     export function buffer_concat(buffer: Buffer, other: Buffer) {
@@ -129,9 +145,12 @@ namespace i2c { // buffer.ts
     }
 
     //% group="Buffer Funktionen" subcategory=Buffer
-    //% block="Buffer %buffer .slice(offset %offset length %length )" weight=4
-    export function buffer_slice(buffer: Buffer, offset: number, length: number) {
-        return buffer.slice(offset, length)
+    //% block="Buffer %buffer .slice(offset %offset || length %length )" weight=4
+    export function buffer_slice(buffer: Buffer, offset: number, length?: number) {
+        if (length === undefined)
+            return buffer.slice(offset)
+        else
+            return buffer.slice(offset, length)
     }
 
     //% group="Buffer Funktionen" subcategory=Buffer
