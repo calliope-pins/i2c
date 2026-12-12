@@ -89,7 +89,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     let aSearchString: string[] = ["*.*", "*.TXT", "*.LOG", "LOG*.TXT", "*", "*/"]
     // let aFileName: string[], aFileContent: string[] // die 3 Arrays, aSearchString hat schon Items
 
-
+    // ========== group="Verzeichnis lesen" subcategory=Speicherkarte color=#BF2F2F
 
     //% group="Verzeichnis lesen" subcategory=Speicherkarte color=#BF2F2F
     //% block="DIR %filename max Dateinamen %count" weight=4
@@ -120,6 +120,53 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         }
         // iStatus = eStatus.dir
         return filenamen_list
+    }
+
+
+    // ========== group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+
+    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="READ %filename max Länge %size" weight=4
+    //% filename.defl="CONFIG.TXT" size.defl=128
+    export function openlog_read(filename: string, size: number): string[] {
+        // ein i2cReadBuffer holt max. 32 Bytes
+        // damit wird dem Array immer ein 32 Zeichen langer String hinzu gefügt
+        // die gesamte Datei liegt dann in Teilen in den String-Array Elementen
+        // Wiederholung solange gelesene Bytes <= pSize oder vorher bei EOF 0xFF
+        //iFileContent = 0
+        let content_list: string[] = [] // Array für die Text-Datei 32 Zeichen je Array-Element
+        // let lReadBuffer: Buffer
+        let string_utf8: string
+        // let indexOf_0xFF: number
+
+        if (size > 0) {
+            //startPosition(pi2cADDR, 4)
+
+            sendCommandString31(eWriteStringReadString.readFile, filename, false)
+
+            // erste 32 Byte lesen oder weniger wenn pSize < 32
+            let bu = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size))
+
+            // ein leerer Buffer beginnt mit 00, dann folgt 31 mal FF (ist bei DIR anders)
+            // wenn das 1. Byte im Buffer 0x00 ist, ist die Datei zu Ende
+            while (bu.length > 0 && bu[0] != 0x00) {// Buffer(0)=00 leere Datei Länge 0
+
+                string_utf8 = bu.toString() // gesamten Buffer in String konvertieren
+                let ixFF = string_utf8.indexOf(String.fromCharCode(0xFF)) // Buffer(Index)=FF end of file
+                if (ixFF > 0) {
+                    content_list.push(string_utf8.substr(0, ixFF)) // vor dem 0xFF Zeichen ist der String zu Ende
+                    break // EOF
+                } else
+                    content_list.push(string_utf8)
+
+                if (size - content_list.length * BUFFER_LENGTH > 0)
+                    // nächste 32 Byte lesen
+                    bu = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - content_list.length * BUFFER_LENGTH))
+                else
+                    break
+            }
+        }
+        return content_list
     }
 
 
