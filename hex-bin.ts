@@ -93,7 +93,7 @@ namespace i2c { // hex-bin.ts
 
 
     //% group="Text (string)" subcategory=HEX-BIN
-    //% block="wandle %pInt um in Text %plLength" weight=8
+    //% block="wandle %pInt um in Text %pLength" weight=8
     //% pLength.defl=i2c.eLength.HEX_FF
     export function formatNumber(pInt: number, pLength: eLength) {
         let ht: string = ""
