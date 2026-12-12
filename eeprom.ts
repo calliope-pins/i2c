@@ -22,6 +22,9 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
     let q_i2c_eeprom_connected: boolean[] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined]
 
 
+
+    // ========== group="Qwiic EEPROM (I²C 0x50..0x57)" subcategory="EEPROM" color="#FF7F3F"
+
     //% group="Qwiic EEPROM (I²C 0x50..0x57)" subcategory="EEPROM" color="#FF7F3F"
     //% block="EEPROM angeschlossen || %i2c" weight=1
     export function eeprom_connected(i2c = eI2Ceeprom.EEPROM_x50): boolean {
@@ -35,6 +38,10 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
         }
         return q_i2c_eeprom_connected[index]
     }
+
+
+
+    // ========== group="EEPROM lesen in Buffer" subcategory="EEPROM" color="#FF7F3F"
 
     //% group="EEPROM lesen in Buffer" subcategory="EEPROM" color="#FF7F3F"
     //% block="EEPROM lesen Adresse %startadresse Länge %size || %i2c" weight=6
@@ -50,6 +57,25 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
             return Buffer.create(size)
     }
 
+    //% group="EEPROM lesen in Buffer" subcategory="EEPROM" color="#FF7F3F"
+    //% block="ab Adresse %startadresse Länge %size zählen %byte || %i2c" weight=4
+    //% startadresse.shadow=hex16
+    //% byte.min=0 byte.max=255 byte.defl=255
+    //% inlineInputMode=inline
+    export function eeprom_count(startadresse: number, size: number, byte: number, i2c = eI2Ceeprom.EEPROM_x50) {
+        let count = 0
+        if (eeprom_connected(i2c) && size > 0 && between(startadresse, 0, 65536 - size)) {
+            let bu = eeprom_read(startadresse, size, i2c)
+            for (let off = 0; off < bu.length; off++) {
+                if (bu.getUint8(off) == byte)
+                    count++
+            }
+        }
+        return count
+    }
+
+
+    // ========== group="EEPROM schreiben (16 Bit Adresse: 0..65535)" subcategory="EEPROM" color="#FF7F3F"
 
     //% group="EEPROM schreiben (16 Bit Adresse: 0..65535)" subcategory="EEPROM" color="#FF7F3F"
     //% block="EEPROM schreiben Adresse %startadresse Buffer %bytes || %i2c" weight=4
@@ -98,23 +124,23 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
     }
 
 
-   /*
-    // group="EEPROM schreiben (16 Bit Adresse: 0..65535)" subcategory="EEPROM" color="#FF7F3F"
-    // block="Page %x16 %x2 löschen mit %byte || %i2c" weight=1
-    // byte.min=0 byte.max=255 byte.defl=255
-    // inlineInputMode=inline
-    export function eeprom_write_page(x16: eHEX8bit, x2: eH2, byte: number, i2c = eI2Ceeprom.EEPROM_x50): boolean {
-        if (eeprom_connected(i2c)) {
-            let bu = Buffer.create(130)
-            bu.setNumber(NumberFormat.UInt16BE, 0, (x16 << 8) + x2)
-            bu.fill(byte, 2, 128)
-            pins.i2cWriteBuffer(i2c, bu)
-            basic.pause(50) // All EEPROMs seem to have a max write time of 5ms
-            return true
-        } else
-            return false
-    }
- */
+    /*
+     // group="EEPROM schreiben (16 Bit Adresse: 0..65535)" subcategory="EEPROM" color="#FF7F3F"
+     // block="Page %x16 %x2 löschen mit %byte || %i2c" weight=1
+     // byte.min=0 byte.max=255 byte.defl=255
+     // inlineInputMode=inline
+     export function eeprom_write_page(x16: eHEX8bit, x2: eH2, byte: number, i2c = eI2Ceeprom.EEPROM_x50): boolean {
+         if (eeprom_connected(i2c)) {
+             let bu = Buffer.create(130)
+             bu.setNumber(NumberFormat.UInt16BE, 0, (x16 << 8) + x2)
+             bu.fill(byte, 2, 128)
+             pins.i2cWriteBuffer(i2c, bu)
+             basic.pause(50) // All EEPROMs seem to have a max write time of 5ms
+             return true
+         } else
+             return false
+     }
+  */
 
 
 
@@ -133,51 +159,51 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
         x80 = 0x80
     }
 
-/* 
-    // I2C EEPROM lesen -> in Buffer
-    function i2cReadEEPROM(startadresse: number, size: number, i2c = eI2Ceeprom.EEPROM_x50): Buffer {
-        if (eeprom_connected(i2c) && size > 0 && between(startadresse, 0, 65536 - size)) {
-            let bu = Buffer.create(2)
-            bu.setNumber(NumberFormat.UInt16BE, 0, startadresse)
-            pins.i2cWriteBuffer(i2c, bu, true) // sendet 2 Byte 16 Bit Adresse
-            return pins.i2cReadBuffer(i2c, size) // empfängt die Daten
-        }
-        else
-            return Buffer.create(size)
-    }
-
-    // I2C  Buffer -> EEPROM programmieren
-    function i2cWriteEEPROM(eeprom_location: number, buData: Buffer, i2c = eI2Ceeprom.EEPROM_x50) {
-        if (between(eeprom_location, 0, 65536 - buData.length)) {
-            let bu = Buffer.create(2 + buData.length) // 2 Byte 16 Bit Adresse, dann die Daten Byte (length)
-            bu.setNumber(NumberFormat.UInt16BE, 0, eeprom_location)
-            bu.write(2, buData)
-            if (pins.i2cWriteBuffer(i2c, bu) != 0) { // schreibt diese Bytes ab Startadresse in EEPROM
-                basic.showNumber(i2c) // bei I²C Fehler die I²C Adresse anzeigen
-                control.waitMicros(100000) // 100ms
-                return false // und Abbruch
-            } else {
-                control.waitMicros(10000) // 10ms
-                return true
+    /* 
+        // I2C EEPROM lesen -> in Buffer
+        function i2cReadEEPROM(startadresse: number, size: number, i2c = eI2Ceeprom.EEPROM_x50): Buffer {
+            if (eeprom_connected(i2c) && size > 0 && between(startadresse, 0, 65536 - size)) {
+                let bu = Buffer.create(2)
+                bu.setNumber(NumberFormat.UInt16BE, 0, startadresse)
+                pins.i2cWriteBuffer(i2c, bu, true) // sendet 2 Byte 16 Bit Adresse
+                return pins.i2cReadBuffer(i2c, size) // empfängt die Daten
             }
-        } else return false
-    }
-
-
-    // ==========  group="EEPROM schreiben und lesen" color="#FF7F3F" subcategory="EEPROM"
-
-    //% group="EEPROM lesen in Buffer (I²C 0x50..0x57)" color="#FF7F3F" subcategory="EEPROM"
-    //% block="EEPROM lesen Adresse %adr Länge %size || %i2c" weight=6
-    //% adr.shadow=hex16
-    export function readEEPROM(adr: number, size: number, i2c = eI2Ceeprom.EEPROM_x50): Buffer {
-        return i2cReadEEPROM(adr, size, i2c) //.toArray(NumberFormat.UInt8LE)
-    }
-
-    //% group="EEPROM schreiben (Adresse: 0..65535)" color="#FF7F3F" subcategory="EEPROM"
-    //% block="EEPROM schreiben Adresse %adr Buffer %bytes || %i2c" weight=4
-    //% adr.shadow=hex16
-    export function progEEPROM(adr: number, bytes: Buffer, i2c = eI2Ceeprom.EEPROM_x50) {
-        return i2cWriteEEPROM(adr, bytes, i2c)
-    } */
+            else
+                return Buffer.create(size)
+        }
+    
+        // I2C  Buffer -> EEPROM programmieren
+        function i2cWriteEEPROM(eeprom_location: number, buData: Buffer, i2c = eI2Ceeprom.EEPROM_x50) {
+            if (between(eeprom_location, 0, 65536 - buData.length)) {
+                let bu = Buffer.create(2 + buData.length) // 2 Byte 16 Bit Adresse, dann die Daten Byte (length)
+                bu.setNumber(NumberFormat.UInt16BE, 0, eeprom_location)
+                bu.write(2, buData)
+                if (pins.i2cWriteBuffer(i2c, bu) != 0) { // schreibt diese Bytes ab Startadresse in EEPROM
+                    basic.showNumber(i2c) // bei I²C Fehler die I²C Adresse anzeigen
+                    control.waitMicros(100000) // 100ms
+                    return false // und Abbruch
+                } else {
+                    control.waitMicros(10000) // 10ms
+                    return true
+                }
+            } else return false
+        }
+    
+    
+        // ==========  group="EEPROM schreiben und lesen" color="#FF7F3F" subcategory="EEPROM"
+    
+        //% group="EEPROM lesen in Buffer (I²C 0x50..0x57)" color="#FF7F3F" subcategory="EEPROM"
+        //% block="EEPROM lesen Adresse %adr Länge %size || %i2c" weight=6
+        //% adr.shadow=hex16
+        export function readEEPROM(adr: number, size: number, i2c = eI2Ceeprom.EEPROM_x50): Buffer {
+            return i2cReadEEPROM(adr, size, i2c) //.toArray(NumberFormat.UInt8LE)
+        }
+    
+        //% group="EEPROM schreiben (Adresse: 0..65535)" color="#FF7F3F" subcategory="EEPROM"
+        //% block="EEPROM schreiben Adresse %adr Buffer %bytes || %i2c" weight=4
+        //% adr.shadow=hex16
+        export function progEEPROM(adr: number, bytes: Buffer, i2c = eI2Ceeprom.EEPROM_x50) {
+            return i2cWriteEEPROM(adr, bytes, i2c)
+        } */
 
 } // eeprom.ts
