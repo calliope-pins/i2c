@@ -54,15 +54,28 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
     //% block="Buffer Array %startadresse Buffer %buffer" weight=1
     //% startadresse.shadow=hex16
     export function eeprom_split_buffer(startadresse: number, buffer: Buffer): Buffer[] {
-        let size1 = eeprom_pagesize - (startadresse & 0x7F) // 128 - (die letzten 7 Bit der Adresse)
-        if (buffer.length <= size1)
-            return [buffer] // Array mit 1 Element
-        else {
-            let buffer1 = buffer.slice(0, size1) // die ersten max. 128 Bytes bis EEPROM-Page-Ende
-            let buffer_array = buffer.slice(size1).chunked(eeprom_pagesize)
-            buffer_array.insertAt(0, buffer1)
-            return buffer_array
+        let buffer_array: Buffer[]
+        if (buffer && buffer.length > 0 && between(startadresse, 0, 65536 - buffer.length)) {
+            let size0 = eeprom_pagesize - (startadresse & 0x7F) // 128 - (die letzten 7 Bit der Adresse)
+            let bu_adr = Buffer.create(2)
+            bu_adr.setNumber(NumberFormat.UInt16BE, 0, startadresse)
+            if (buffer.length <= size0)
+                buffer_array.push(Buffer.concat([bu_adr, buffer])) // Array mit 1 Element
+            else {
+                buffer_array.push(Buffer.concat([bu_adr, buffer.slice(0, size0)])) // die ersten max. 128 Bytes bis EEPROM-Page-Ende
+                startadresse = (startadresse & 0xFF80) + eeprom_pagesize
+                for (let bu of buffer.slice(size0).chunked(eeprom_pagesize)) { // mehrere Buffer nicht länger als 128
+                    bu_adr.setNumber(NumberFormat.UInt16BE, 0, startadresse)
+                    buffer_array.push(Buffer.concat([bu_adr, bu]))
+                    startadresse += eeprom_pagesize
+                }
+                /* let buffer1 = buffer.slice(0, size1) // die ersten max. 128 Bytes bis EEPROM-Page-Ende
+                let buffer_array = buffer.slice(size1).chunked(eeprom_pagesize)
+                buffer_array.insertAt(0, buffer1) 
+                return buffer_array*/
+            }
         }
+        return buffer_array
     }
 
 
