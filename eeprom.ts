@@ -18,6 +18,8 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
     }
     export enum eEEPROM_Startadresse { F800 = 0xF800, FC00 = 0xFC00, F000 = 0xF000, F400 = 0xF400 }
 
+    const eeprom_pagesize = 128
+
     // I2C EEPROM lesen -> in Buffer
     function i2cReadEEPROM(eeprom_location: number, size: number, i2c = eI2Ceeprom.EEPROM_x50): Buffer {
         if (between(eeprom_location, 0, 65536 - size)) {
@@ -47,6 +49,21 @@ https://github.com/sparkfun/Qwiic_EEPROM_Py/blob/main/qwiic_eeprom.py
         } else return false
     }
 
+
+    //% group="EEPROM schreiben (Adresse: 0..65535)" color="#FF7F3F" subcategory="EEPROM"
+    //% block="Buffer Array %startadresse Buffer %buffer" weight=1
+    //% startadresse.shadow=hex16
+    export function eeprom_split_buffer(startadresse: number, buffer: Buffer): Buffer[] {
+        let size1 = eeprom_pagesize - (startadresse & 0x7F) // 128 - (die letzten 7 Bit der Adresse)
+        if (buffer.length <= size1)
+            return [buffer] // Array mit 1 Element
+        else {
+            let buffer1 = buffer.slice(0, size1) // die ersten max. 128 Bytes bis EEPROM-Page-Ende
+            let buffer_array = buffer.slice(size1).chunked(eeprom_pagesize)
+            buffer_array.insertAt(0, buffer1)
+            return buffer_array
+        }
+    }
 
 
     // ==========  group="EEPROM schreiben und lesen" color="#FF7F3F" subcategory="EEPROM"

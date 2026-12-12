@@ -140,4 +140,11 @@ namespace i2c { // buffer.ts
         return buffer.chunked(maxSize)
     }
 
+
+    //% group="Buffer Funktionen" subcategory=Buffer
+    //% block="Buffer.sizeOfNumberFormat(%format)" weight=0
+    //% format.defl=NumberFormat.UInt8LE
+    export function sizeOfNumberFormat(format: NumberFormat): 0 | 4 | 2 | 1 | 8 { return Buffer.sizeOfNumberFormat(format) }
+
+
 } // buffer.ts
