@@ -1,6 +1,6 @@
 
-//% color=#007FFF icon="\uf1e6" block="I²C" weight=24
-namespace i2c // i2c.ts
+//% color=#007FFF icon="\uf1e6" block="I²C" weight=99
+namespace i2c // i2c.ts // 24
 /*
 
 

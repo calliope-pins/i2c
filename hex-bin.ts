@@ -50,7 +50,7 @@ namespace i2c { // hex-bin.ts
 
     //% blockId=hex16
     //% group="HEX 0..F" subcategory=HEX-BIN
-    //% block="%x8 + %x0" weight=8
+    //% block="%x8 %x0" weight=8
     export function hex16(x8: eHEX8bit, x0: eHEX8bit): number { return (x8 << 8) + x0 }
 
 
