@@ -126,7 +126,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     // ========== group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
 
     //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
-    //% block="READ %filename max Länge %size" weight=4
+    //% block="READ List %filename max Länge %size" weight=4
     //% filename.defl="CONFIG.TXT" size.defl=128
     export function openlog_read(filename: string, size: number): string[] {
         // ein i2cReadBuffer holt max. 32 Bytes
@@ -167,6 +167,16 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
             }
         }
         return content_list
+    }
+
+
+    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="READ Buffer %filename max Länge %size" weight=3
+    //% filename.defl="ASCII.TXT" size.defl=32
+    export function openlog_read_buffer(filename: string, size: number): Buffer {
+        sendCommandString31(eWriteStringReadString.readFile, filename, false)
+        let bu = pins.i2cReadBuffer(q_i2c_openlog, size)
+        return bu
     }
 
 
