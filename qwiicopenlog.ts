@@ -174,9 +174,36 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     //% block="READ Buffer %filename max Länge %size" weight=3
     //% filename.defl="ASCII.TXT" size.defl=32
     export function openlog_read_buffer(filename: string, size: number): Buffer {
+        let buffer_list: Buffer[] = []
         sendCommandString31(eWriteStringReadString.readFile, filename, false)
-        let bu = pins.i2cReadBuffer(q_i2c_openlog, size)
-        return bu
+        // gibt Buffer in voller Länge zurück, nur 32 Zeichen gültig, danach FF
+        let bu = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size))
+
+        // ein leerer Buffer beginnt mit 00, dann folgt 31 mal FF (ist bei DIR anders)
+        // wenn das 1. Byte im Buffer 0x00 ist, ist die Datei zu Ende
+        while (bu.length > 0 && bu[0] != 0x00) {// Buffer(0)=00 leere Datei Länge 0
+
+            // Buffer(Index)=FF end of file
+            let buffer_length = bu.length
+            for (let offset = 0; offset < bu.length; offset++) {
+                if (bu[offset] == 0xFF) { // sucht im Buffer FF
+                    buffer_length = offset
+                    break
+                }
+            }
+            // bu.slice(0,offset)
+
+            buffer_list.push(bu.slice(0, buffer_length))
+
+            if (size - buffer_list.length * BUFFER_LENGTH > 0)
+                // nächste 32 Byte lesen
+                bu = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - buffer_list.length * BUFFER_LENGTH))
+            else
+                break
+        }
+
+
+        return Buffer.concat(buffer_list)
     }
 
 
