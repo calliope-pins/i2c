@@ -125,7 +125,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
     // ========== group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
 
-    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F deprecated=1
     //% block="READ List %filename max Länge %size" weight=4
     //% filename.defl="CONFIG.TXT" size.defl=128
     export function openlog_read(filename: string, size: number): string[] {
@@ -171,42 +171,45 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
     //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
-    //% block="READ Buffer %filename max Länge %size" weight=3
+    //% block="READ Buffer %filename max Länge %size" weight=4
     //% filename.defl="ASCII.TXT" size.defl=32
     export function openlog_read_buffer(filename: string, size: number): Buffer {
         let buffer_list: Buffer[] = []
         sendCommandString31(eWriteStringReadString.readFile, filename, false)
-        // gibt Buffer in voller Länge zurück, nur 32 Zeichen gültig, danach FF
-        let bu = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size))
+        // gibt Buffer in voller 'size' zurück, nur 32 Byte gültig, danach FF
+        let buffer = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size))
 
         // ein leerer Buffer beginnt mit 00, dann folgt 31 mal FF (ist bei DIR anders)
         // wenn das 1. Byte im Buffer 0x00 ist, ist die Datei zu Ende
-        while (bu.length > 0 && bu[0] != 0x00) {// Buffer(0)=00 leere Datei Länge 0
+        while (buffer.length > 0 && buffer[0] != 0x00) {// Buffer(0)=00 leere Datei Länge 0
 
             // Buffer(Index)=FF end of file
-            let buffer_length = bu.length
-            for (let offset = 0; offset < bu.length; offset++) {
-                if (bu[offset] == 0xFF) { // sucht im Buffer FF
+            let buffer_length = buffer.length
+            for (let offset = 0; offset < buffer.length; offset++) {
+                if (buffer[offset] == 0xFF) { // sucht im Buffer FF
                     buffer_length = offset
-                    break
+                    break // beendet for
                 }
             }
-            // bu.slice(0,offset)
-
-            buffer_list.push(bu.slice(0, buffer_length))
+            // den ganzen Buffer (32) oder Teil bis zum FF in Liste sammeln
+            buffer_list.push(buffer.slice(0, buffer_length))
 
             if (size - buffer_list.length * BUFFER_LENGTH > 0)
-                // nächste 32 Byte lesen
-                bu = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - buffer_list.length * BUFFER_LENGTH))
+                // nächste 32 Byte lesen, wenn size noch nicht erreicht
+                buffer = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - buffer_list.length * BUFFER_LENGTH))
             else
-                break
+                break // beendet while
         }
-
-
-        return Buffer.concat(buffer_list)
+        return Buffer.concat(buffer_list) // alle Buffer in Liste zu einem Buffer zusammenfassen
     }
 
 
+    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="READ Text %filename max Länge %size" weight=3
+    //% filename.defl="ASCII.TXT" size.defl=80
+    export function openlog_read_string(filename: string, size: number): string {
+        return openlog_read_buffer(filename, size).toString()
+    }
 
     // ========== private
 
