@@ -21,9 +21,9 @@
         "rtc.ts",
         "gpio.ts",
         "eeprom.ts",
+        "qwiicopenlog.ts",
         "wattmeter.ts",
-        "voice.ts",
-        "qwiicopenlog.ts"
+        "voice.ts"
     ],
     "testFiles": [
         "test.ts"
