@@ -171,7 +171,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
     //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
-    //% block="READ Buffer %filename max Länge %size" weight=4
+    //% block="READ Buffer %filename max Bytes %size" weight=4
     //% filename.defl="ASCII.TXT" size.defl=32
     export function openlog_read_buffer(filename: string, size: number): Buffer {
         let buffer_list: Buffer[] = []
@@ -205,10 +205,31 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
     //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
-    //% block="READ Text %filename max Länge %size" weight=3
+    //% block="READ Text[] %filename max Bytes %size || %delimiter" weight=3
     //% filename.defl="ASCII.TXT" size.defl=80
-    export function openlog_read_string(filename: string, size: number): string {
-        return openlog_read_buffer(filename, size).toString()
+    //% delimiter.shadow=i2c_eDelimiter
+    export function openlog_read_string(filename: string, size: number, delimiter?: string): string[] {
+        let text = openlog_read_buffer(filename, size).toString()
+        if (delimiter === undefined)
+            return [text] // ein Element im Array
+        else
+            return text.split(delimiter)
+    }
+
+    export enum eDelimiter {
+        CRLF = 0,
+        CR = 13,
+        LF = 10
+    }
+
+    //% blockId=i2c_eDelimiter blockHidden=1
+    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="%e"
+    export function i2c_eDelimiter(e: eDelimiter): string {
+        if (e == eDelimiter.CRLF)
+            return String.fromCharCode(13) + String.fromCharCode(10)
+        else
+            return String.fromCharCode(e)
     }
 
     // ========== private
