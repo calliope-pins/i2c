@@ -105,8 +105,8 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         if (e == openlog_eStatus.connected)
             return openlog_connected()
         else if (openlog_connected()) {
-            // Register 5 Initialize (writeonly)
-            pins.i2cWriteBuffer(q_i2c_openlog, Buffer.fromArray([5])) // initialize-writeonly = 5
+            // Register 5 Initialize (writeonly) bei initialize stürzt Calliope ab
+            // pins.i2cWriteBuffer(q_i2c_openlog, Buffer.fromArray([5])) // initialize-writeonly = 5
             // Register 1 Status (write-read)
             let status = openlog_read_register(openlog_eReadRegister.status)
             return status > 0 && (status & 0x01) == 1 // Bit 0: SD / Init good
