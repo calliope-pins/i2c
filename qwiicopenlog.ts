@@ -125,6 +125,51 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
     // ========== group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
 
+
+
+
+
+    export enum eWriteStringReadInt32BE { fileSize = 13, remove = 15, removeRecursively = 16 } // Qwiic OpenLog Register Nummern
+
+    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="Size %filename"
+    //% filename.defl="ASCII.TXT"
+    export function openlog_size(filename: string) {
+        sendCommandString31(eWriteStringReadInt32BE.fileSize, filename, false)
+        return pins.i2cReadBuffer(q_i2c_openlog, 4).getNumber(NumberFormat.Int32BE, 0)
+    }
+
+
+
+    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="READ Buffer %filename || max Länge %size" weight=8
+    //% filename.defl="ASCII.TXT"
+    export function openlog_read_bin(filename: string, size?: number): Buffer {
+        if (size === undefined)
+            size = openlog_size(filename)
+        else
+            size = Math.min(openlog_size(filename), size)
+
+        let buffer_list: Buffer[] = []
+
+        sendCommandString31(eWriteStringReadString.readFile, filename, false)
+        // gibt Buffer in voller 'size' zurück, nur 32 Byte gültig, danach FF
+
+        while (size - buffer_list.length * BUFFER_LENGTH > 0) {
+            // Rest size vom letzten Buffer ausrechnen
+            buffer_list.push(pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - buffer_list.length * BUFFER_LENGTH)))
+        }
+
+        return Buffer.concat(buffer_list) // alle Buffer in Liste zu einem Buffer zusammenfassen
+    }
+
+
+
+
+
+
+
+
     //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F deprecated=1
     //% block="READ List %filename max Länge %size" weight=4
     //% filename.defl="CONFIG.TXT" size.defl=128
@@ -231,6 +276,8 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         else
             return String.fromCharCode(e)
     }
+
+
 
     // ========== private
 
