@@ -251,7 +251,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
     //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
     //% block="READ Text[] %filename || %delimiter max Länge %size" weight=3
-    //% filename.defl="ASCII.TXT" size.defl=80
+    //% filename.defl="ASCII.TXT"
     //% delimiter.shadow=i2c_eDelimiter
     export function openlog_read_string(filename: string, delimiter?: string, size?: number): string[] {
         let text = openlog_read_bin(filename, size).toString()
