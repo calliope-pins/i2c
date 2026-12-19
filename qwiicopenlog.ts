@@ -128,10 +128,10 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
     // ========== group="i2c Verzeichnis/Datei lesen in internes Array 'FileName'"
 
-    export enum eWriteStringReadString { readFile = 9, list = 14, } // Qwiic OpenLog Register Nummern
+    enum eWriteStringReadString { readFile = 9, list = 14, } // Qwiic OpenLog Register Nummern
 
-    let iSearchString: number = 0, iFileName: number = 0, iFileContent: number = 0 // aktueller Index in den 3 Arrays
-    let aSearchString: string[] = ["*.*", "*.TXT", "*.LOG", "LOG*.TXT", "*", "*/"]
+    //let iSearchString: number = 0, iFileName: number = 0, iFileContent: number = 0 // aktueller Index in den 3 Arrays
+    //let aSearchString: string[] = ["*.*", "*.TXT", "*.LOG", "LOG*.TXT", "*", "*/"]
     // let aFileName: string[], aFileContent: string[] // die 3 Arrays, aSearchString hat schon Items
 
     // ========== group="Verzeichnis lesen" subcategory=Speicherkarte color=#BF2F2F
@@ -177,14 +177,21 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
 
-    enum eWriteStringReadInt32BE { fileSize = 13, remove = 15, removeRecursively = 16 } // Qwiic OpenLog Register Nummern
+    export enum openlog_eWriteStringReadInt32BE { // Qwiic OpenLog Register Nummern
+        //% block="Größe (Bytes)"
+        fileSize = 13,
+        //% block="Datei(en) löschen"
+        remove = 15,
+        //% block="Remove Recursively"
+        removeRecursively = 16
+    }
 
     //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
-    //% block="Größe (Bytes) %filename" weight=8
+    //% block="%e %filename" weight=8
     //% filename.defl="ASCII.TXT"
-    export function openlog_size(filename: string) {
+    export function openlog_size(e: openlog_eWriteStringReadInt32BE, filename: string): number {
         if (openlog_connected()) { // nicht die Klammer vergessen!
-            sendCommandString31(eWriteStringReadInt32BE.fileSize, filename, true)
+            sendCommandString31(openlog_eWriteStringReadInt32BE.fileSize, filename, true)
             return pins.i2cReadBuffer(q_i2c_openlog, 4).getNumber(NumberFormat.Int32BE, 0)
         }
         else
@@ -200,9 +207,9 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         if (openlog_connected()) {
             // Größe der Datei ermitteln, dann alle Zeichen (0..255) ohne Rücksicht auf EOF und 00 binär einlesen
             if (size === undefined)
-                size = openlog_size(filename)
+                size = openlog_size(openlog_eWriteStringReadInt32BE.fileSize, filename)
             else
-                size = Math.min(openlog_size(filename), size)
+                size = Math.min(openlog_size(openlog_eWriteStringReadInt32BE.fileSize, filename), size)
 
             let buffer_list: Buffer[] = []
 
