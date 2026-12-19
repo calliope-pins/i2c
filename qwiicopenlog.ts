@@ -335,16 +335,18 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     }
 
     //% group="Datei schreiben" subcategory=Speicherkarte color=#BF2F2F
-    //% block="WRITE Buffer %filename Buffer %buffer" weight=4
+    //% block="WRITE %filename Buffer %buffer" weight=4
     //% filename.defl="TEXT.TXT"
     export function openlog_write_bin(filename: string, buffer: Buffer) {
         if (openlog_connected()) {
             // Append (open or create and open)
             sendCommandString31(eWriteString.openFile, filename, false)
 
+            // buffer teilen in max. 31 Bytes
             let buffer_list: Buffer[] = buffer.chunked(31)
 
             for (let bu of buffer_list) {
+                // Register 12 writeFile + 31 Bytes in Datei schreiben
                 pins.i2cWriteBuffer(q_i2c_openlog, Buffer.concat([Buffer.fromArray([eWriteString.writeFile]), bu]))
                 control.waitMicros(50)
             }
@@ -353,30 +355,43 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
     //% group="Datei schreiben" subcategory=Speicherkarte color=#BF2F2F
-    //% block="WRITE Text %filename Text %text || %delimiter" weight=2
+    //% block="WRITE %filename Text %text || %delimiter" weight=3
     //% filename.defl="TEXT.TXT"
     //% text.shadow=i2c_text
     //% delimiter.shadow=i2c_eDelimiter
     export function openlog_write_string(filename: string, text: any, delimiter?: string) {
         if (openlog_connected()) {
-            sendCommandString31(eWriteString.openFile, filename, false) // Append (open or create and open)
+            //sendCommandString31(eWriteString.openFile, filename, false) // Append (open or create and open)
             let text1 = ""
             if (delimiter === undefined)
                 text1 = convertToText(text)
             else
                 text1 = convertToText(text) + delimiter
+
+            openlog_write_bin(filename, Buffer.fromUTF8(text1))
+
             //if (delimiter == eDelimiter.CRLF) { pText = pText + String.fromCharCode(13) + String.fromCharCode(10) }
-            if (text1.length <= 31) {
-                sendCommandString31(eWriteString.writeFile, text1, false)
-            } else {
-                for (let start = 0; start < text1.length; start += 31) {
-                    sendCommandString31(eWriteString.writeFile, text1.substr(start, Math.min(31, text1.length - start)), false)
-                }
-            }
+            /*   if (text1.length <= 31) {
+                  sendCommandString31(eWriteString.writeFile, text1, false)
+              } else {
+                  for (let start = 0; start < text1.length; start += 31) {
+                      sendCommandString31(eWriteString.writeFile, text1.substr(start, Math.min(31, text1.length - start)), false)
+                  }
+              } */
         }
     }
 
 
+    //% group="Datei schreiben" subcategory=Speicherkarte color=#BF2F2F
+    //% block="WRITE %filename Zeilen 0 bis 94 Zeichen Länge" weight=2
+    //% filename.defl="ASCII94.TXT"
+    export function openlog_write_test(filename: string) {
+        let s = ""
+        for (let zeichencode = 33; zeichencode < 127; zeichencode++) {
+            openlog_write_string(filename, s, i2c_eDelimiter(eDelimiter.CRLF))
+            s = s + String.fromCharCode(zeichencode)
+        }
+    }
 
 
     // ========== 
@@ -387,7 +402,11 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         none = 0,
         CRLF = 1310,
         CR = 13,
-        LF = 10
+        LF = 10,
+        Komma = 44,
+        Semikolon = 59,
+        Tab = 9,
+        Space = 32
     }
 
     //% blockId=i2c_eDelimiter blockHidden=1
