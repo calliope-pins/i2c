@@ -191,7 +191,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     //% filename.defl="ASCII.TXT"
     export function openlog_size(e: openlog_eWriteStringReadInt32BE, filename: string): number {
         if (openlog_connected()) { // nicht die Klammer vergessen!
-            sendCommandString31(openlog_eWriteStringReadInt32BE.fileSize, filename, true)
+            sendCommandString31(e, filename, true)
             return pins.i2cReadBuffer(q_i2c_openlog, 4).getNumber(NumberFormat.Int32BE, 0)
         }
         else
@@ -355,11 +355,12 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     function sendCommandString31(command: number, text: string, repeat: boolean) {
         if (text.length > 31)
             text = text.substr(0, 31)
-        let buffer = Buffer.create(text.length + 1)
-        buffer[0] = command
-        for (let i = 0; i < text.length; i++) {
-            buffer[i + 1] = text.charCodeAt(i)
-        }
+        /*         let buffer = Buffer.create(text.length + 1)
+                buffer[0] = command
+                for (let i = 0; i < text.length; i++) {
+                    buffer[i + 1] = text.charCodeAt(i)
+                } */
+        let buffer = Buffer.concat([Buffer.fromArray([command]), Buffer.fromUTF8(text)])
         pins.i2cWriteBuffer(q_i2c_openlog, buffer, repeat)
         control.waitMicros(50)
     }
