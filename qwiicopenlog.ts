@@ -96,7 +96,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     //% group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
     //% block="Register lesen %register" weight=4
     export function openlog_read_register(register: openlog_eReadRegister): number {
-        if (openlog_connected) {
+        if (openlog_connected()) {
             let bu = i2cWriteReadBuffer(q_i2c_openlog, Buffer.fromArray([register]), 1)
             if (bu)
                 return bu[0]
@@ -124,7 +124,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     //% count.min=1 count.max=16 count.defl=8
     export function openlog_dir(filename: string, count: number): string[] {
         let filenamen_list: string[] = [] // Array für die Dateinamen
-        if (openlog_connected) {
+        if (openlog_connected()) {
             let string_utf8: string
             // let indexOf_0x00: number
 
@@ -165,7 +165,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     //% block="Größe (Bytes) %filename" weight=8
     //% filename.defl="ASCII.TXT"
     export function openlog_size(filename: string) {
-        if (openlog_connected) {
+        if (openlog_connected()) {
             sendCommandString31(eWriteStringReadInt32BE.fileSize, filename, true)
             return pins.i2cReadBuffer(q_i2c_openlog, 4).getNumber(NumberFormat.Int32BE, 0)
         }
@@ -179,7 +179,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     //% block="READ Buffer %filename || max Bytes %size" weight=7
     //% filename.defl="ASCII.TXT"
     export function openlog_read_bin(filename: string, size?: number): Buffer {
-        if (openlog_connected) {
+        if (openlog_connected()) {
             // Größe der Datei ermitteln, dann alle Zeichen (0..255) ohne Rücksicht auf EOF und 00 binär einlesen
             if (size === undefined)
                 size = openlog_size(filename)
