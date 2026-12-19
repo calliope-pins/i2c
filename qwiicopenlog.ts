@@ -130,14 +130,11 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
     enum eWriteStringReadString { readFile = 9, list = 14, } // Qwiic OpenLog Register Nummern
 
-    //let iSearchString: number = 0, iFileName: number = 0, iFileContent: number = 0 // aktueller Index in den 3 Arrays
-    //let aSearchString: string[] = ["*.*", "*.TXT", "*.LOG", "LOG*.TXT", "*", "*/"]
-    // let aFileName: string[], aFileContent: string[] // die 3 Arrays, aSearchString hat schon Items
 
     // ========== group="Verzeichnis lesen" subcategory=Speicherkarte color=#BF2F2F
 
-    //% group="Verzeichnis lesen" subcategory=Speicherkarte color=#BF2F2F
-    //% block="DIR %filename max Dateinamen %count" weight=4
+    //% group="Dateinamen lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="DIR[] %filename max Dateinamen %count" weight=4
     //% filename.defl="*.*"
     //% count.min=1 count.max=16 count.defl=8
     export function openlog_dir(filename: string, count: number): string[] {
@@ -186,7 +183,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         removeRecursively = 16
     }
 
-    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% group="Datei lesen / löschen" subcategory=Speicherkarte color=#BF2F2F
     //% block="%e %filename" weight=8
     //% filename.defl="ASCII.TXT"
     export function openlog_size(e: openlog_eWriteStringReadInt32BE, filename: string): number {
@@ -200,7 +197,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
 
-    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% group="Datei lesen / löschen" subcategory=Speicherkarte color=#BF2F2F
     //% block="READ Buffer %filename || max Bytes %size" weight=7
     //% filename.defl="ASCII.TXT"
     export function openlog_read_bin(filename: string, size?: number): Buffer {
@@ -312,7 +309,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         }
      */
 
-    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% group="Datei lesen / löschen" subcategory=Speicherkarte color=#BF2F2F
     //% block="READ Text[] %filename || %delimiter max Länge %size" weight=3
     //% filename.defl="ASCII.TXT"
     //% delimiter.shadow=i2c_eDelimiter
@@ -334,8 +331,8 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         createFile = 6, makeDirectory = 7, changeDirectory = 8, startPosition = 10, openFile = 11, writeFile = 12, syncFile = 17
     }
 
-    //% group="Datei schreiben" subcategory=Speicherkarte color=#BF2F2F
-    //% block="WRITE %filename Buffer %buffer" weight=4
+    //% group="Datei schreiben / anhängen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="APPEND %filename Buffer %buffer" weight=4
     //% filename.defl="TEXT.TXT"
     export function openlog_write_bin(filename: string, buffer: Buffer) {
         if (openlog_connected()) {
@@ -354,42 +351,45 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     }
 
 
-    //% group="Datei schreiben" subcategory=Speicherkarte color=#BF2F2F
-    //% block="WRITE %filename Text %text || %delimiter" weight=3
+    //% group="Datei schreiben / anhängen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="APPEND %filename Text %text || %delimiter" weight=3
     //% filename.defl="TEXT.TXT"
     //% text.shadow=i2c_text
     //% delimiter.shadow=i2c_eDelimiter
     export function openlog_write_string(filename: string, text: any, delimiter?: string) {
         if (openlog_connected()) {
-            //sendCommandString31(eWriteString.openFile, filename, false) // Append (open or create and open)
             let text1 = ""
             if (delimiter === undefined)
                 text1 = convertToText(text)
             else
                 text1 = convertToText(text) + delimiter
-
             openlog_write_bin(filename, Buffer.fromUTF8(text1))
-
-            //if (delimiter == eDelimiter.CRLF) { pText = pText + String.fromCharCode(13) + String.fromCharCode(10) }
-            /*   if (text1.length <= 31) {
-                  sendCommandString31(eWriteString.writeFile, text1, false)
-              } else {
-                  for (let start = 0; start < text1.length; start += 31) {
-                      sendCommandString31(eWriteString.writeFile, text1.substr(start, Math.min(31, text1.length - start)), false)
-                  }
-              } */
         }
     }
 
 
-    //% group="Datei schreiben" subcategory=Speicherkarte color=#BF2F2F
-    //% block="WRITE %filename Zeilen 0 bis 94 Zeichen Länge" weight=2
-    //% filename.defl="ASCII94.TXT"
+
+    //% group="Datei schreiben / anhängen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="WRITE %filename Zeilen 0-94 Zeichen" weight=2
+    //% filename.defl="ASCII95.TXT"
     export function openlog_write_test(filename: string) {
-        let s = ""
-        for (let zeichencode = 33; zeichencode < 127; zeichencode++) {
-            openlog_write_string(filename, s, i2c_eDelimiter(eDelimiter.CRLF))
-            s = s + String.fromCharCode(zeichencode)
+        if (openlog_connected()) {
+            openlog_size(openlog_eWriteStringReadInt32BE.remove, filename)
+            let s = ""
+            for (let zeichencode = 33; zeichencode < 127; zeichencode++) {
+                openlog_write_string(filename, s, i2c_eDelimiter(eDelimiter.CRLF))
+                s = s + String.fromCharCode(zeichencode)
+            }
+        }
+    }
+
+    //% group="Datei schreiben / anhängen" subcategory=Speicherkarte color=#BF2F2F
+    //% block="Speicherkarte entfernen" weight=1
+    export function openlog_sync_file() {
+        // if you definitely want your buffer synced right now then you can manually call it
+        // only works in firmware version 3.0
+        if (openlog_connected()) {
+            pins.i2cWriteBuffer(q_i2c_openlog, Buffer.fromArray([eWriteString.syncFile]))
         }
     }
 
