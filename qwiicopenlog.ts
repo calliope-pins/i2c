@@ -62,7 +62,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
  */ {
     const BUFFER_LENGTH: number = 32
     const q_i2c_openlog = 0x2A // { LOG_x2A = 0x2A, LOG_x29 = 0x29 }
-    let q_i2c_openlog_connected: boolean
+    let q_i2c_openlog_connected: boolean // undefined
 
     export enum openlog_eReadRegister { // Qwiic OpenLog Register Nummern
         id = 0, status = 1, firmwareMajor = 2, firmwareMinor = 3, // interruptEnable = 4, initialize-writeonly = 5
@@ -70,16 +70,34 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     }
 
     //% group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
-    //% block="Register lesen %register"
-    export function openlog_read_register(register: openlog_eReadRegister): number {
-        let bu = i2cWriteReadBuffer(q_i2c_openlog, Buffer.fromArray([register]), 1)
-        if (bu)
-            return bu[0]
-        else
-            return 0
-        // write1Byte(pADDR, pRegister, true)
-        //  return i2cReadBuffer(pADDR, 1).getNumber(NumberFormat.Int8LE, 0)
+    //% block="Speicherkarte angeschlossen" weight=7
+    export function openlog_connected() {
+        if (q_i2c_openlog_connected)
+            return true
+        else if (q_i2c_openlog_connected === undefined) { // nicht false
+            q_i2c_openlog_connected = pins.i2cWriteBuffer(q_i2c_openlog, Buffer.fromArray([openlog_eReadRegister.status])) == 0
+            if (q_i2c_openlog_connected)
+                i2cReadBuffer(q_i2c_openlog, 1) // liest Status, aber wertet nicht aus
+        }
+        return q_i2c_openlog_connected
     }
+
+
+
+    //% group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
+    //% block="Register lesen %register" weight=4
+    export function openlog_read_register(register: openlog_eReadRegister): number {
+        if (openlog_connected) {
+            let bu = i2cWriteReadBuffer(q_i2c_openlog, Buffer.fromArray([register]), 1)
+            if (bu)
+                return bu[0]
+            else
+                return 0
+        } else
+            return -1 // Modul Speicherkarte nicht gefunden
+    }
+
+
 
     // ========== group="i2c Verzeichnis/Datei lesen in internes Array 'FileName'"
 
@@ -97,30 +115,33 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     //% count.min=1 count.max=16 count.defl=8
     export function openlog_dir(filename: string, count: number): string[] {
         let filenamen_list: string[] = [] // Array für die Dateinamen
-        let string_utf8: string
-        // let indexOf_0x00: number
+        if (openlog_connected) {
+            let string_utf8: string
+            // let indexOf_0x00: number
 
-        sendCommandString31(eWriteStringReadString.list, filename, false)
+            sendCommandString31(eWriteStringReadString.list, filename, false)
 
-        // ersten Dateiname lesen
-        let bu = pins.i2cReadBuffer(q_i2c_openlog, BUFFER_LENGTH)
-        while (filenamen_list.length < count && // max. Anzahl zu lesende Dateinamen erreicht
-            bu.length > 0 && bu[0] != 0xFF) { // Buffer(0)=FF end of directory listing
+            // ersten Dateiname lesen
+            let bu = pins.i2cReadBuffer(q_i2c_openlog, BUFFER_LENGTH)
+            while (filenamen_list.length < count && // max. Anzahl zu lesende Dateinamen erreicht
+                bu.length > 0 && bu[0] != 0xFF) { // Buffer(0)=FF end of directory listing
 
-            string_utf8 = bu.toString() // gesamten Buffer in UTF8 String konvertieren
-            let ix00 = string_utf8.indexOf(String.fromCharCode(0)) // Buffer(Index)=0 end of filename
-            if (ix00 > 0) {
-                filenamen_list.push(string_utf8.substr(0, ix00)) // vor dem 0x00 Zeichen ist der String zu Ende
-            } else {
-                filenamen_list.push(string_utf8)
+                string_utf8 = bu.toString() // gesamten Buffer in UTF8 String konvertieren
+                let ix00 = string_utf8.indexOf(String.fromCharCode(0)) // Buffer(Index)=0 end of filename
+                if (ix00 > 0) {
+                    filenamen_list.push(string_utf8.substr(0, ix00)) // vor dem 0x00 Zeichen ist der String zu Ende
+                } else {
+                    filenamen_list.push(string_utf8)
+                }
+
+                // nächsten Dateiname lesen
+                bu = pins.i2cReadBuffer(q_i2c_openlog, BUFFER_LENGTH)
             }
-
-            // nächsten Dateiname lesen
-            bu = pins.i2cReadBuffer(q_i2c_openlog, BUFFER_LENGTH)
         }
-        // iStatus = eStatus.dir
         return filenamen_list
     }
+
+
 
 
     // ========== group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
@@ -129,14 +150,18 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
 
-    export enum eWriteStringReadInt32BE { fileSize = 13, remove = 15, removeRecursively = 16 } // Qwiic OpenLog Register Nummern
+    enum eWriteStringReadInt32BE { fileSize = 13, remove = 15, removeRecursively = 16 } // Qwiic OpenLog Register Nummern
 
     //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
     //% block="Größe (Bytes) %filename" weight=8
     //% filename.defl="ASCII.TXT"
     export function openlog_size(filename: string) {
-        sendCommandString31(eWriteStringReadInt32BE.fileSize, filename, false)
-        return pins.i2cReadBuffer(q_i2c_openlog, 4).getNumber(NumberFormat.Int32BE, 0)
+        if (openlog_connected) {
+            sendCommandString31(eWriteStringReadInt32BE.fileSize, filename, true)
+            return pins.i2cReadBuffer(q_i2c_openlog, 4).getNumber(NumberFormat.Int32BE, 0)
+        }
+        else
+            return -1 // Modul Speicherkarte nicht gefunden
     }
 
 
@@ -145,22 +170,26 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     //% block="READ Buffer %filename || max Bytes %size" weight=7
     //% filename.defl="ASCII.TXT"
     export function openlog_read_bin(filename: string, size?: number): Buffer {
-        // Größe der Datei ermitteln, dann alle Zeichen (0..255) ohne Rücksicht auf EOF und 00 binär einlesen
-        if (size === undefined)
-            size = openlog_size(filename)
-        else
-            size = Math.min(openlog_size(filename), size)
+        if (openlog_connected) {
+            // Größe der Datei ermitteln, dann alle Zeichen (0..255) ohne Rücksicht auf EOF und 00 binär einlesen
+            if (size === undefined)
+                size = openlog_size(filename)
+            else
+                size = Math.min(openlog_size(filename), size)
 
-        let buffer_list: Buffer[] = []
+            let buffer_list: Buffer[] = []
 
-        sendCommandString31(eWriteStringReadString.readFile, filename, false) // startet das Datei lesen
+            sendCommandString31(eWriteStringReadString.readFile, filename, false) // startet das Datei lesen
 
-        while (size - buffer_list.length * BUFFER_LENGTH > 0) {
-            // Buffer je 32 Bytes in Array sammeln; letzter Buffer kann kleiner sein
-            buffer_list.push(pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - buffer_list.length * BUFFER_LENGTH)))
+            while (size - buffer_list.length * BUFFER_LENGTH > 0) {
+                // Buffer je 32 Bytes in Array sammeln; letzter Buffer kann kleiner sein
+                buffer_list.push(pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - buffer_list.length * BUFFER_LENGTH)))
+            }
+
+            return Buffer.concat(buffer_list) // alle Buffer in Liste zu einem Buffer zusammenfassen
         }
-
-        return Buffer.concat(buffer_list) // alle Buffer in Liste zu einem Buffer zusammenfassen
+        else
+            return null // Modul Speicherkarte nicht gefunden
     }
 
 
@@ -214,51 +243,55 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
             return content_list
         }
      */
-
-    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F deprecated=1
-    //% block="READ Buffer %filename max Bytes %size" weight=4
-    //% filename.defl="ASCII.TXT" size.defl=32
-    export function openlog_read_buffer(filename: string, size: number): Buffer {
-        let buffer_list: Buffer[] = []
-        sendCommandString31(eWriteStringReadString.readFile, filename, false)
-        // gibt Buffer in voller 'size' zurück, nur 32 Byte gültig, danach FF
-        let buffer = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size))
-
-        // ein leerer Buffer beginnt mit 00, dann folgt 31 mal FF (ist bei DIR anders)
-        // wenn das 1. Byte im Buffer 0x00 ist, ist die Datei zu Ende
-        while (buffer.length > 0 && buffer[0] != 0x00) {// Buffer(0)=00 leere Datei Länge 0
-
-            // Buffer(Index)=FF end of file
-            let buffer_length = buffer.length
-            for (let offset = 0; offset < buffer.length; offset++) {
-                if (buffer[offset] == 0xFF) { // sucht im Buffer FF
-                    buffer_length = offset
-                    break // beendet for
+    /* 
+        // group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F deprecated=1
+        // block="READ Buffer %filename max Bytes %size" weight=4
+        // filename.defl="ASCII.TXT" size.defl=32
+        export function openlog_read_buffer(filename: string, size: number): Buffer {
+            let buffer_list: Buffer[] = []
+            sendCommandString31(eWriteStringReadString.readFile, filename, false)
+            // gibt Buffer in voller 'size' zurück, nur 32 Byte gültig, danach FF
+            let buffer = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size))
+    
+            // ein leerer Buffer beginnt mit 00, dann folgt 31 mal FF (ist bei DIR anders)
+            // wenn das 1. Byte im Buffer 0x00 ist, ist die Datei zu Ende
+            while (buffer.length > 0 && buffer[0] != 0x00) {// Buffer(0)=00 leere Datei Länge 0
+    
+                // Buffer(Index)=FF end of file
+                let buffer_length = buffer.length
+                for (let offset = 0; offset < buffer.length; offset++) {
+                    if (buffer[offset] == 0xFF) { // sucht im Buffer FF
+                        buffer_length = offset
+                        break // beendet for
+                    }
                 }
+                // den ganzen Buffer (32) oder Teil bis zum FF in Liste sammeln
+                buffer_list.push(buffer.slice(0, buffer_length))
+    
+                if (size - buffer_list.length * BUFFER_LENGTH > 0)
+                    // nächste 32 Byte lesen, wenn size noch nicht erreicht
+                    buffer = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - buffer_list.length * BUFFER_LENGTH))
+                else
+                    break // beendet while
             }
-            // den ganzen Buffer (32) oder Teil bis zum FF in Liste sammeln
-            buffer_list.push(buffer.slice(0, buffer_length))
-
-            if (size - buffer_list.length * BUFFER_LENGTH > 0)
-                // nächste 32 Byte lesen, wenn size noch nicht erreicht
-                buffer = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - buffer_list.length * BUFFER_LENGTH))
-            else
-                break // beendet while
+            return Buffer.concat(buffer_list) // alle Buffer in Liste zu einem Buffer zusammenfassen
         }
-        return Buffer.concat(buffer_list) // alle Buffer in Liste zu einem Buffer zusammenfassen
-    }
-
+     */
 
     //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
     //% block="READ Text[] %filename || %delimiter max Länge %size" weight=3
     //% filename.defl="ASCII.TXT"
     //% delimiter.shadow=i2c_eDelimiter
     export function openlog_read_string(filename: string, delimiter?: string, size?: number): string[] {
-        let text = openlog_read_bin(filename, size).toString()
-        if (delimiter === undefined)
-            return [text] // ein Element im Array
-        else
-            return text.split(delimiter)
+        let buffer = openlog_read_bin(filename, size)
+        if (buffer) {
+            let text = buffer.toString()
+            if (delimiter === undefined)
+                return [text] // ein Element im Array
+            else
+                return text.split(delimiter)
+        } else
+            return [] // Modul Speicherkarte nicht gefunden
     }
 
     export enum eDelimiter {
@@ -288,12 +321,12 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     function sendCommandString31(command: number, text: string, repeat: boolean) {
         if (text.length > 31)
             text = text.substr(0, 31)
-        let bu = Buffer.create(text.length + 1)
-        bu[0] = command
+        let buffer = Buffer.create(text.length + 1)
+        buffer[0] = command
         for (let i = 0; i < text.length; i++) {
-            bu[i + 1] = text.charCodeAt(i)
+            buffer[i + 1] = text.charCodeAt(i)
         }
-        pins.i2cWriteBuffer(q_i2c_openlog, bu, repeat)
+        pins.i2cWriteBuffer(q_i2c_openlog, buffer, repeat)
         control.waitMicros(50)
     }
 
