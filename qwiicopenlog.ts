@@ -76,9 +76,11 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         i2cAddress = 0x1E
     }
 
-    //% group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
-    //% block="I²C Modul angeschlossen" weight=7
-    export function openlog_connected() {
+
+
+    // group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
+    // block="I²C Modul angeschlossen" weight=7
+    function openlog_connected() { // beim Aufruf nicht die Klammer vergessen!
         if (q_i2c_openlog_connected)
             return true
         else if (q_i2c_openlog_connected === undefined) { // nicht false
@@ -89,14 +91,30 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         return q_i2c_openlog_connected
     }
 
-    
 
+    export enum openlog_eStatus {
+        //% block="I²C Modul angeschlossen"
+        connected,
+        //% block="Speicherkarte bereit"
+        ready
+    }
+
+    //% group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
+    //% block="%e" weight=6
+    export function openlog_status(e: openlog_eStatus) {
+        if (e == openlog_eStatus.connected)
+            return openlog_connected()
+        else {
+            let status = openlog_read_register(openlog_eReadRegister.status)
+            return status > 0 && (status & 0x01) == 1 // Bit 0: SD / Init good
+        }
+    }
 
 
     //% group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
     //% block="Register lesen %register" weight=4
     export function openlog_read_register(register: openlog_eReadRegister): number {
-        if (openlog_connected()) {
+        if (openlog_connected()) { // nicht die Klammer vergessen!
             let bu = i2cWriteReadBuffer(q_i2c_openlog, Buffer.fromArray([register]), 1)
             if (bu)
                 return bu[0]
@@ -124,7 +142,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     //% count.min=1 count.max=16 count.defl=8
     export function openlog_dir(filename: string, count: number): string[] {
         let filenamen_list: string[] = [] // Array für die Dateinamen
-        if (openlog_connected()) {
+        if (openlog_connected()) { // nicht die Klammer vergessen!
             let string_utf8: string
             // let indexOf_0x00: number
 
@@ -165,7 +183,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     //% block="Größe (Bytes) %filename" weight=8
     //% filename.defl="ASCII.TXT"
     export function openlog_size(filename: string) {
-        if (openlog_connected()) {
+        if (openlog_connected()) { // nicht die Klammer vergessen!
             sendCommandString31(eWriteStringReadInt32BE.fileSize, filename, true)
             return pins.i2cReadBuffer(q_i2c_openlog, 4).getNumber(NumberFormat.Int32BE, 0)
         }
@@ -207,7 +225,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
     /* 
-    
+     
         // group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F deprecated=1
         // block="READ List %filename max Länge %size" weight=4
         // filename.defl="CONFIG.TXT" size.defl=128
@@ -221,19 +239,19 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
             // let lReadBuffer: Buffer
             let string_utf8: string
             // let indexOf_0xFF: number
-    
+     
             if (size > 0) {
                 //startPosition(pi2cADDR, 4)
-    
+     
                 sendCommandString31(eWriteStringReadString.readFile, filename, false)
-    
+     
                 // erste 32 Byte lesen oder weniger wenn pSize < 32
                 let bu = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size))
-    
+     
                 // ein leerer Buffer beginnt mit 00, dann folgt 31 mal FF (ist bei DIR anders)
                 // wenn das 1. Byte im Buffer 0x00 ist, ist die Datei zu Ende
                 while (bu.length > 0 && bu[0] != 0x00) {// Buffer(0)=00 leere Datei Länge 0
-    
+     
                     string_utf8 = bu.toString() // gesamten Buffer in String konvertieren
                     let ixFF = string_utf8.indexOf(String.fromCharCode(0xFF)) // Buffer(Index)=FF end of file
                     if (ixFF > 0) {
@@ -241,7 +259,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
                         break // EOF
                     } else
                         content_list.push(string_utf8)
-    
+     
                     if (size - content_list.length * BUFFER_LENGTH > 0)
                         // nächste 32 Byte lesen
                         bu = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - content_list.length * BUFFER_LENGTH))
@@ -261,11 +279,11 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
             sendCommandString31(eWriteStringReadString.readFile, filename, false)
             // gibt Buffer in voller 'size' zurück, nur 32 Byte gültig, danach FF
             let buffer = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size))
-    
+     
             // ein leerer Buffer beginnt mit 00, dann folgt 31 mal FF (ist bei DIR anders)
             // wenn das 1. Byte im Buffer 0x00 ist, ist die Datei zu Ende
             while (buffer.length > 0 && buffer[0] != 0x00) {// Buffer(0)=00 leere Datei Länge 0
-    
+     
                 // Buffer(Index)=FF end of file
                 let buffer_length = buffer.length
                 for (let offset = 0; offset < buffer.length; offset++) {
@@ -276,7 +294,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
                 }
                 // den ganzen Buffer (32) oder Teil bis zum FF in Liste sammeln
                 buffer_list.push(buffer.slice(0, buffer_length))
-    
+     
                 if (size - buffer_list.length * BUFFER_LENGTH > 0)
                     // nächste 32 Byte lesen, wenn size noch nicht erreicht
                     buffer = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - buffer_list.length * BUFFER_LENGTH))
