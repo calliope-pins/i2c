@@ -15,6 +15,13 @@ i2c-Modul zum Lesen und Schreiben von Dateien auf Speicherkarte
 
 [Register Map] https://cdn.sparkfun.com/assets/learn_tutorials/8/6/5/newthing.JPG
 
+Register 0x01 Status
+    Bit 0: SD/Init good
+    Bit 1: Last Command Succeeded
+    Bit 2: Last Command Known
+    Bit 3: File Currently OpenLog
+    Bit 4: In Root Directory
+
 interne Variablen:
 'iStatus' zeigt die letzte Aktion an: init, error_SD, start, dir, read, write, help
     kann zur Menüführung des Benutzers in den 'Knopf A/B' Ereignissen als boolean abgefragt werden oder zur Anzeige als Zahl
@@ -62,7 +69,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
  */ {
     const BUFFER_LENGTH: number = 32
     const q_i2c_openlog = 0x2A // { LOG_x2A = 0x2A, LOG_x29 = 0x29 }
-    let q_i2c_openlog_connected: boolean // undefined
+    let q_i2c_openlog_connected: boolean = undefined
 
     export enum openlog_eReadRegister { // Qwiic OpenLog Register Nummern
         id = 0, status = 1, firmwareMajor = 2, firmwareMinor = 3, // interruptEnable = 4, initialize-writeonly = 5
@@ -70,7 +77,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     }
 
     //% group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
-    //% block="Speicherkarte angeschlossen" weight=7
+    //% block="I²C Modul angeschlossen" weight=7
     export function openlog_connected() {
         if (q_i2c_openlog_connected)
             return true
@@ -81,6 +88,8 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         }
         return q_i2c_openlog_connected
     }
+
+    
 
 
 
