@@ -72,7 +72,7 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
     let q_i2c_openlog_connected: boolean = undefined
 
     export enum openlog_eReadRegister { // Qwiic OpenLog Register Nummern
-        id = 0, status = 1, firmwareMajor = 2, firmwareMinor = 3, // interruptEnable = 4, initialize-writeonly = 5
+        status = 1, id = 0, firmwareMajor = 2, firmwareMinor = 3, // interruptEnable = 4, initialize-writeonly = 5
         i2cAddress = 0x1E
     }
 
@@ -105,6 +105,8 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         if (e == openlog_eStatus.connected)
             return openlog_connected()
         else {
+            // Register 5 Initialize (writeonly)
+            pins.i2cWriteBuffer(q_i2c_openlog, Buffer.fromArray([5])) // initialize-writeonly = 5
             let status = openlog_read_register(openlog_eReadRegister.status)
             return status > 0 && (status & 0x01) == 1 // Bit 0: SD / Init good
         }
