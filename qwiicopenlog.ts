@@ -328,6 +328,60 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
             return [] // Modul Speicherkarte nicht gefunden
     }
 
+
+    // ========== 
+    enum eWriteString { // Qwiic OpenLog Register Nummern
+        createFile = 6, makeDirectory = 7, changeDirectory = 8, startPosition = 10, openFile = 11, writeFile = 12, syncFile = 17
+    }
+
+    //% group="Datei schreiben" subcategory=Speicherkarte color=#BF2F2F
+    //% block="WRITE Buffer %filename Buffer %buffer" weight=4
+    //% filename.defl="TEXT.TXT"
+    export function openlog_write_bin(filename: string, buffer: Buffer) {
+        if (openlog_connected()) {
+            // Append (open or create and open)
+            sendCommandString31(eWriteString.openFile, filename, false)
+
+            let buffer_list: Buffer[] = buffer.chunked(31)
+
+            for (let bu of buffer_list) {
+                pins.i2cWriteBuffer(q_i2c_openlog, Buffer.concat([Buffer.fromArray([eWriteString.writeFile]), bu]))
+                control.waitMicros(50)
+            }
+        }
+    }
+
+
+    //% group="Datei schreiben" subcategory=Speicherkarte color=#BF2F2F
+    //% block="WRITE Text %filename Text %text || %delimiter" weight=2
+    //% filename.defl="TEXT.TXT"
+    //% text.shadow=i2c_text
+    //% delimiter.shadow=i2c_eDelimiter
+    export function openlog_write_string(filename: string, text: any, delimiter?: string) {
+        if (openlog_connected()) {
+            sendCommandString31(eWriteString.openFile, filename, false) // Append (open or create and open)
+            let text1 = ""
+            if (delimiter === undefined)
+                text1 = convertToText(text)
+            else
+                text1 = convertToText(text) + delimiter
+            //if (delimiter == eDelimiter.CRLF) { pText = pText + String.fromCharCode(13) + String.fromCharCode(10) }
+            if (text1.length <= 31) {
+                sendCommandString31(eWriteString.writeFile, text1, false)
+            } else {
+                for (let start = 0; start < text1.length; start += 31) {
+                    sendCommandString31(eWriteString.writeFile, text1.substr(start, Math.min(31, text1.length - start)), false)
+                }
+            }
+        }
+    }
+
+
+
+
+    // ========== 
+
+
     export enum eDelimiter {
         //% block=" "
         none = 0,
