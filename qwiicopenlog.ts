@@ -1,6 +1,6 @@
 
 namespace i2c // qwiicopenlog.ts
-/* 230808 231005
+/* 230808 231005 261220
 Calliope i2c Erweiterung für SparkFun Qwiic OpenLog
 optimiert und getestet für die gleichzeitige Nutzung mehrerer i2c Module am Calliope mini
 [Projekt-URL] https://github.com/calliope-pins/i2c
@@ -22,7 +22,6 @@ Register 0x01 Status
     Bit 3: File Currently OpenLog
     Bit 4: In Root Directory
 
-
 Programmier-Beispiele, i2c-Module, Bilder, Bezugsquellen:
 https://calliope-net.github.io/i2c-test/
 
@@ -36,7 +35,7 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
 
     // ========== Qwiic OpenLog Register Nummern (0..17 und 30) in Enums
 
-    export enum openlog_eReadRegister { // Qwiic OpenLog Register Nummern (1 Byte R/W)
+    export enum openlog_eReadRegister { // 1 Byte R/W
         status = 1,         // R/W Status bits of the Device. Bit 0: SD/Init Good; Bit 1: Last Command Succeeded; Bit 2: Last Command Known; Bit 3: File Currently Open; Bit 4: In Root Directory
         id = 0,             // R   Unique Identifier
         firmwareMajor = 2,  // R   Firmware Version (zusammen mit Byte 3)
@@ -46,12 +45,12 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
         i2cAddress = 0x1E   // R/W Value between 0x08 and 0x77 (inclusive) that is the address of this device. Overridden if ADR jumper is closed (address becomes 0x29). Default address is 0x2A.
     }
 
-    enum eWriteStringReadString { // Qwiic OpenLog Register Nummern (Write Filename -> in Schleife je 32 Byte in Buffer lesen)
+    enum eWriteStringReadString { // Write Filename -> in Schleife je 32 Byte in Buffer lesen
         readFile = 9,   // R/W Write a string of characters to this register to load the contents of this file into the response buffer, the device will respond with the file contents.
         list = 14       // R   Writing a string of characters to this register will list the contents of this folder shared with the string into the response buffer, simply writing nothing or "\0" to the register will list all file contents.
     }
 
-    export enum openlog_eWriteStringReadInt32BE { // Qwiic OpenLog Register Nummern (Write Filename -> 2 Byte Int32BE lesen)
+    export enum openlog_eWriteStringReadInt32BE { // Write Filename -> 2 Byte Int32BE lesen
         //% block="Größe (Bytes)"
         fileSize = 13,          // R/W Write a string of characters to this register to load the contents of this file into the response buffer, the device will respond with the file contents.
         //% block="Datei(en) löschen"
@@ -59,7 +58,7 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
         //% block="Remove Recursively"
         removeRecursively = 16  // R/W Write a string of characters to this register to recursively remove the file. Will respond with the number of files removed
     }
-    enum eWriteString { // Qwiic OpenLog Register Nummern (Write DIR/Filename -> keine Antwort)
+    enum eWriteString { // Write DIR/Filename -> keine Antwort
         //createFile = 6,     // W Write a characters into this register to create a file. This does not open the file.
         //makeDirectory = 7,  // W Write a string of characters into this register to create a directory
         //changeDirectory = 8,// W Write a string of characters into this register to change directories. Writing ".." changes to root
@@ -73,8 +72,8 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
 
     // ========== group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
 
-    // private, wird intern aufgerufen
-    function openlog_connected() { // beim Aufruf nicht die Klammer vergessen!
+    // private, wird intern aufgerufen // beim Aufruf nicht die Klammer vergessen!
+    function openlog_connected() {
         if (q_i2c_openlog_connected)
             return true
         else if (q_i2c_openlog_connected === undefined) { // nicht false
@@ -107,7 +106,6 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
             return false
     }
 
-
     //% group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
     //% block="Register lesen %register" weight=4
     export function openlog_read_register(register: openlog_eReadRegister): number {
@@ -123,11 +121,7 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
 
 
 
-    // ========== group="i2c Verzeichnis/Datei lesen in internes Array 'FileName'"
-
-
-
-    // ========== group="Verzeichnis lesen" subcategory=Speicherkarte color=#BF2F2F
+    // ========== group="Dateinamen lesen" subcategory=Speicherkarte color=#BF2F2F
 
     //% group="Dateinamen lesen" subcategory=Speicherkarte color=#BF2F2F
     //% block="DIR[] %filename max Dateinamen %count" weight=4
@@ -137,7 +131,6 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
         let filenamen_list: string[] = [] // Array für die Dateinamen
         if (openlog_connected()) { // nicht die Klammer vergessen!
             let string_utf8: string
-            // let indexOf_0x00: number
 
             sendCommandString31(eWriteStringReadString.list, filename, false)
 
@@ -163,12 +156,7 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
 
 
 
-
-    // ========== group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
-
-
-
-
+    // ========== group="Datei lesen / löschen" subcategory=Speicherkarte color=#BF2F2F
 
     //% group="Datei lesen / löschen" subcategory=Speicherkarte color=#BF2F2F
     //% block="%e %filename" weight=8
@@ -181,8 +169,6 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
         else
             return -1 // Modul Speicherkarte nicht gefunden
     }
-
-
 
     //% group="Datei lesen / löschen" subcategory=Speicherkarte color=#BF2F2F
     //% block="READ Buffer %filename || max Bytes %size" weight=7
@@ -210,14 +196,10 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
             return null // Modul Speicherkarte nicht gefunden
     }
 
-
-
-
-
     //% group="Datei lesen / löschen" subcategory=Speicherkarte color=#BF2F2F
     //% block="READ Text[] %filename || %delimiter max Länge %size" weight=3
     //% filename.defl="ASCII.TXT"
-    //% delimiter.shadow=i2c_eDelimiter
+    //% delimiter.shadow=openlog_delimiter
     export function openlog_read_string(filename: string, delimiter?: string, size?: number): string[] {
         let buffer = openlog_read_bin(filename, size)
         if (buffer) {
@@ -231,7 +213,8 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
     }
 
 
-    // ========== 
+
+    // ========== group="Datei schreiben / anhängen" subcategory=Speicherkarte color=#BF2F2F
 
     //% group="Datei schreiben / anhängen" subcategory=Speicherkarte color=#BF2F2F
     //% block="APPEND %filename Buffer %buffer" weight=4
@@ -252,12 +235,11 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
         }
     }
 
-
     //% group="Datei schreiben / anhängen" subcategory=Speicherkarte color=#BF2F2F
     //% block="APPEND %filename Text %text || %delimiter" weight=3
     //% filename.defl="TEXT.TXT"
     //% text.shadow=i2c_text
-    //% delimiter.shadow=i2c_eDelimiter
+    //% delimiter.shadow=openlog_delimiter
     export function openlog_write_string(filename: string, text: any, delimiter?: string) {
         if (openlog_connected()) {
             let text1 = ""
@@ -269,8 +251,6 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
         }
     }
 
-
-
     //% group="Datei schreiben / anhängen" subcategory=Speicherkarte color=#BF2F2F
     //% block="WRITE %filename Zeilen 0-94 Zeichen" weight=2
     //% filename.defl="ASCII95.TXT"
@@ -279,7 +259,7 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
             openlog_size(openlog_eWriteStringReadInt32BE.remove, filename)
             let s = ""
             for (let zeichencode = 33; zeichencode < 127; zeichencode++) {
-                openlog_write_string(filename, s, i2c_eDelimiter(eDelimiter.CRLF))
+                openlog_write_string(filename, s, openlog_delimiter(openlog_eDelimiter.CRLF))
                 s = s + String.fromCharCode(zeichencode)
             }
         }
@@ -296,10 +276,10 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
     }
 
 
-    // ========== 
 
+    // ========== blockId=openlog_delimiter blockHidden=1
 
-    export enum eDelimiter {
+    export enum openlog_eDelimiter {
         //% block=" "
         none = 0,
         CRLF = 1310,
@@ -311,13 +291,13 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
         Space = 32
     }
 
-    //% blockId=i2c_eDelimiter blockHidden=1
-    //% group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F
+    //% blockId=openlog_delimiter blockHidden=1
+    //% group="Datei schreiben / anhängen" subcategory=Speicherkarte color=#BF2F2F
     //% block="%e"
-    export function i2c_eDelimiter(e: eDelimiter): string {
-        if (e == eDelimiter.none)
+    export function openlog_delimiter(e: openlog_eDelimiter): string {
+        if (e == openlog_eDelimiter.none)
             return undefined
-        else if (e == eDelimiter.CRLF)
+        else if (e == openlog_eDelimiter.CRLF)
             return String.fromCharCode(13) + String.fromCharCode(10)
         else
             return String.fromCharCode(e)
@@ -339,7 +319,6 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
         pins.i2cWriteBuffer(q_i2c_openlog, buffer, repeat)
         control.waitMicros(50)
     }
-
 
 
 } // qwiicopenlog.ts
