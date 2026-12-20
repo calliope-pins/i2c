@@ -36,28 +36,37 @@ grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (
 
     // ========== Qwiic OpenLog Register Nummern (0..17 und 30) in Enums
 
-    export enum openlog_eReadRegister { // Qwiic OpenLog Register Nummern
+    export enum openlog_eReadRegister { // Qwiic OpenLog Register Nummern (1 Byte R/W)
         status = 1,         // R/W Status bits of the Device. Bit 0: SD/Init Good; Bit 1: Last Command Succeeded; Bit 2: Last Command Known; Bit 3: File Currently Open; Bit 4: In Root Directory
         id = 0,             // R   Unique Identifier
         firmwareMajor = 2,  // R   Firmware Version (zusammen mit Byte 3)
         firmwareMinor = 3,  // R   Firmware Version
-        interruptEnable = 4,// R/W There are no interrupts on the Qwiic OpenLog
-        initialize = 5,     // W   Write to this register to initialize the Log.
+        //interruptEnable = 4,// R/W There are no interrupts on the Qwiic OpenLog
+        //initialize = 5,     // W   Write to this register to initialize the Log.
         i2cAddress = 0x1E   // R/W Value between 0x08 and 0x77 (inclusive) that is the address of this device. Overridden if ADR jumper is closed (address becomes 0x29). Default address is 0x2A.
     }
 
-    enum eWriteStringReadString { readFile = 9, list = 14, } // Qwiic OpenLog Register Nummern
-
-    export enum openlog_eWriteStringReadInt32BE { // Qwiic OpenLog Register Nummern
-        //% block="Größe (Bytes)"
-        fileSize = 13,
-        //% block="Datei(en) löschen"
-        remove = 15,
-        //% block="Remove Recursively"
-        removeRecursively = 16
+    enum eWriteStringReadString { // Qwiic OpenLog Register Nummern (Write Filename -> in Schleife je 32 Byte in Buffer lesen)
+        readFile = 9,   // R/W Write a string of characters to this register to load the contents of this file into the response buffer, the device will respond with the file contents.
+        list = 14       // R   Writing a string of characters to this register will list the contents of this folder shared with the string into the response buffer, simply writing nothing or "\0" to the register will list all file contents.
     }
-    enum eWriteString { // Qwiic OpenLog Register Nummern
-        createFile = 6, makeDirectory = 7, changeDirectory = 8, startPosition = 10, openFile = 11, writeFile = 12, syncFile = 17
+
+    export enum openlog_eWriteStringReadInt32BE { // Qwiic OpenLog Register Nummern (Write Filename -> 2 Byte Int32BE lesen)
+        //% block="Größe (Bytes)"
+        fileSize = 13,          // R/W Write a string of characters to this register to load the contents of this file into the response buffer, the device will respond with the file contents.
+        //% block="Datei(en) löschen"
+        remove = 15,            // R/W Write a string of characters to this register to delete the file of the same name. Will respond with the number of files removed.
+        //% block="Remove Recursively"
+        removeRecursively = 16  // R/W Write a string of characters to this register to recursively remove the file. Will respond with the number of files removed
+    }
+    enum eWriteString { // Qwiic OpenLog Register Nummern (Write DIR/Filename -> keine Antwort)
+        //createFile = 6,     // W Write a characters into this register to create a file. This does not open the file.
+        //makeDirectory = 7,  // W Write a string of characters into this register to create a directory
+        //changeDirectory = 8,// W Write a string of characters into this register to change directories. Writing ".." changes to root
+        //startPosition = 10, // W Write a string of characters to this register to change the start position of each new read.
+        openFile = 11,      // W Write a string of characters to this register to create a new file and open it for writing. Will open the file if it already exists.
+        writeFile = 12,     // W Send a character to this register to write it to the current file
+        syncFile = 17       // W Write to this register to send characters to the current file. Only works in firmware version 3.0
     }
 
 
