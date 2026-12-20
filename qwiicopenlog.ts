@@ -3,15 +3,15 @@ namespace i2c // qwiicopenlog.ts
 /* 230808 231005
 Calliope i2c Erweiterung für SparkFun Qwiic OpenLog
 optimiert und getestet für die gleichzeitige Nutzung mehrerer i2c Module am Calliope mini
-[Projekt-URL] https://github.com/calliope-net/log-qwiicopenlog
-[README]      https://calliope-net.github.io/log-qwiicopenlog
+[Projekt-URL] https://github.com/calliope-pins/i2c
+[README]      https://calliope-net.github.io/openlog/
 
 i2c-Modul zum Lesen und Schreiben von Dateien auf Speicherkarte
 [Hardware] https://www.sparkfun.com/products/15164
            https://learn.sparkfun.com/tutorials/qwiic-openlog-hookup-guide
-[Firmware] https://github.com/sparkfun/Qwiic_OpenLog/archive/refs/heads/master.zip
-[cpp-Code] https://github.com/sparkfun/SparkFun_Qwiic_OpenLog_Arduino_Library/archive/main.zip
-[Forum]    https://forum.sparkfun.com/viewforum.php?f=105
+[Firmware] https://github.com/sparkfun/Qwiic_OpenLog/
+[cpp-Code] https://github.com/sparkfun/SparkFun_Qwiic_OpenLog_Arduino_Library/
+[Forum]    https://community.sparkfun.com/
 
 [Register Map] https://cdn.sparkfun.com/assets/learn_tutorials/8/6/5/newthing.JPG
 
@@ -22,64 +22,49 @@ Register 0x01 Status
     Bit 3: File Currently OpenLog
     Bit 4: In Root Directory
 
-interne Variablen:
-'iStatus' zeigt die letzte Aktion an: init, error_SD, start, dir, read, write, help
-    kann zur Menüführung des Benutzers in den 'Knopf A/B' Ereignissen als boolean abgefragt werden oder zur Anzeige als Zahl
-String-Array 'aSearchString' vordefinierte Filter für Verzeichnis Suche 'wildcards'
-String-Array 'aFileName' die bei Verzeichnis Suche gefundenen Datei-Namen bzw. Verzeichnis-Namen
-String-Array 'aFileContent' die gelesene Datei, je 32 Byte bzw. 32 Text-Zeichen in jedem Array-Element
-'iSearchString', 'iFileName', 'iFileContent' ist der aktuelle Index in den Arrays
-    damit kann über den Block getString ohne Index-Parameter immer der aktuelle Wert aus den Arrays abgerufen werden
-    changeIndex verhindert, dass der Index außerhalb vom Array steht
-
-Blöcke:
-'init / set Status' testet, ob eine Speicherkarte bereit ist und stellt den Status auf 'error' oder 'start'
-    wird auch aus höheren Menü-Ebenen aufgerufen, um den Status wieder auf 'start' zu stellen
-
-'listDirectory' lädt Datei/Verzeichnis-Namen in das Array; weil der RAM begrenzt ist, wird eine max. Anzahl Dateinamen angegeben
-    stellt danach den Index iFileName auf 0 und den Status auf 'dir'
-
-'readFile' lädt die Datei in das Array; weil der RAM begrenzt ist, wird eine max. Anzahl Zeichen angegeben
-    pro i2c command werden max. 32 Byte gelesen, die dem Array als ein 32-Zeichen-String-Element hinzu gefügt werden
-    lesen endet bei 0xFF vorzeitig oder der angegebenen Anzahl Bytes
-    beginnt immer am Anfang der Datei zu lesen; command 'Start Position' hat nicht funktioniert
-    stellt danach den Index iFileContent auf 0 und den Status auf 'read'
-
-'writeFile' schreibt in die Datei und teilt den String in Buffer-Größen von 31 Zeichen auf
-    wird nur ausgeführt, wenn der Dateiname 8.3 gültig ist; das kann vorher getestet werden
-    am Ende kann CR LF angehängt werden
-    Datei wird angelegt; wenn sie existiert wird hinten angehängt
-    stellt danach den Status auf 'write', die Arrays sind beim schreiben nicht betroffen
-
-Blöcke bei ... mehr
-    können über DropDown Listen jedes command von Qwiic OpenLog ausführen
-    Dateigröße lesen (das Ergebnis kann bei read als Parameter übergeben werden)
-    bei Löschen wird die Anzahl betroffener Dateien/Verzeichnisse zurück gegeben oder -1
-    Verzeichnisse anlegen und wechseln (habe ich nicht getestet)
-    Dateien anlegen und öffnen (ist nicht nötig, wird mit den Blöcken oben automatisch gemacht)
-    Register lesen, status-Register siehe Link [Register Map] oben; Bit 0 wird bei init ausgewertet
-
-'Qwiic OpenLog Test' schreibt verschieden lange Zeilen in Datei, um die Aufteilung in Buffer-Größen zu testen
 
 Programmier-Beispiele, i2c-Module, Bilder, Bezugsquellen:
 https://calliope-net.github.io/i2c-test/
 
-
 Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli 2023
+grundlegend überarbeitet, Verwendung von Buffer, jetzt Binärdateien möglich (nicht nur Text) im Dezember 2026
  */ {
     const BUFFER_LENGTH: number = 32
     const q_i2c_openlog = 0x2A // { LOG_x2A = 0x2A, LOG_x29 = 0x29 }
     let q_i2c_openlog_connected: boolean = undefined
 
+
+    // ========== Qwiic OpenLog Register Nummern (0..17 und 30) in Enums
+
     export enum openlog_eReadRegister { // Qwiic OpenLog Register Nummern
-        status = 1, id = 0, firmwareMajor = 2, firmwareMinor = 3, // interruptEnable = 4, initialize-writeonly = 5
-        i2cAddress = 0x1E
+        status = 1,         // R/W Status bits of the Device. Bit 0: SD/Init Good; Bit 1: Last Command Succeeded; Bit 2: Last Command Known; Bit 3: File Currently Open; Bit 4: In Root Directory
+        id = 0,             // R   Unique Identifier
+        firmwareMajor = 2,  // R   Firmware Version (zusammen mit Byte 3)
+        firmwareMinor = 3,  // R   Firmware Version
+        interruptEnable = 4,// R/W There are no interrupts on the Qwiic OpenLog
+        initialize = 5,     // W   Write to this register to initialize the Log.
+        i2cAddress = 0x1E   // R/W Value between 0x08 and 0x77 (inclusive) that is the address of this device. Overridden if ADR jumper is closed (address becomes 0x29). Default address is 0x2A.
+    }
+
+    enum eWriteStringReadString { readFile = 9, list = 14, } // Qwiic OpenLog Register Nummern
+
+    export enum openlog_eWriteStringReadInt32BE { // Qwiic OpenLog Register Nummern
+        //% block="Größe (Bytes)"
+        fileSize = 13,
+        //% block="Datei(en) löschen"
+        remove = 15,
+        //% block="Remove Recursively"
+        removeRecursively = 16
+    }
+    enum eWriteString { // Qwiic OpenLog Register Nummern
+        createFile = 6, makeDirectory = 7, changeDirectory = 8, startPosition = 10, openFile = 11, writeFile = 12, syncFile = 17
     }
 
 
 
-    // group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
-    // block="I²C Modul angeschlossen" weight=7
+    // ========== group="Qwiic OpenLog (I²C 0x2A)" subcategory=Speicherkarte color=#BF2F2F
+
+    // private, wird intern aufgerufen
     function openlog_connected() { // beim Aufruf nicht die Klammer vergessen!
         if (q_i2c_openlog_connected)
             return true
@@ -90,7 +75,6 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         }
         return q_i2c_openlog_connected
     }
-
 
     export enum openlog_eStatus {
         //% block="I²C Modul angeschlossen"
@@ -132,7 +116,6 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
     // ========== group="i2c Verzeichnis/Datei lesen in internes Array 'FileName'"
 
-    enum eWriteStringReadString { readFile = 9, list = 14, } // Qwiic OpenLog Register Nummern
 
 
     // ========== group="Verzeichnis lesen" subcategory=Speicherkarte color=#BF2F2F
@@ -178,15 +161,6 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
 
-    export enum openlog_eWriteStringReadInt32BE { // Qwiic OpenLog Register Nummern
-        //% block="Größe (Bytes)"
-        fileSize = 13,
-        //% block="Datei(en) löschen"
-        remove = 15,
-        //% block="Remove Recursively"
-        removeRecursively = 16
-    }
-
     //% group="Datei lesen / löschen" subcategory=Speicherkarte color=#BF2F2F
     //% block="%e %filename" weight=8
     //% filename.defl="ASCII.TXT"
@@ -231,88 +205,6 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
 
-
-    /* 
-     
-        // group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F deprecated=1
-        // block="READ List %filename max Länge %size" weight=4
-        // filename.defl="CONFIG.TXT" size.defl=128
-        export function openlog_read(filename: string, size: number): string[] {
-            // ein i2cReadBuffer holt max. 32 Bytes
-            // damit wird dem Array immer ein 32 Zeichen langer String hinzu gefügt
-            // die gesamte Datei liegt dann in Teilen in den String-Array Elementen
-            // Wiederholung solange gelesene Bytes <= pSize oder vorher bei EOF 0xFF
-            //iFileContent = 0
-            let content_list: string[] = [] // Array für die Text-Datei 32 Zeichen je Array-Element
-            // let lReadBuffer: Buffer
-            let string_utf8: string
-            // let indexOf_0xFF: number
-     
-            if (size > 0) {
-                //startPosition(pi2cADDR, 4)
-     
-                sendCommandString31(eWriteStringReadString.readFile, filename, false)
-     
-                // erste 32 Byte lesen oder weniger wenn pSize < 32
-                let bu = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size))
-     
-                // ein leerer Buffer beginnt mit 00, dann folgt 31 mal FF (ist bei DIR anders)
-                // wenn das 1. Byte im Buffer 0x00 ist, ist die Datei zu Ende
-                while (bu.length > 0 && bu[0] != 0x00) {// Buffer(0)=00 leere Datei Länge 0
-     
-                    string_utf8 = bu.toString() // gesamten Buffer in String konvertieren
-                    let ixFF = string_utf8.indexOf(String.fromCharCode(0xFF)) // Buffer(Index)=FF end of file
-                    if (ixFF > 0) {
-                        content_list.push(string_utf8.substr(0, ixFF)) // vor dem 0xFF Zeichen ist der String zu Ende
-                        break // EOF
-                    } else
-                        content_list.push(string_utf8)
-     
-                    if (size - content_list.length * BUFFER_LENGTH > 0)
-                        // nächste 32 Byte lesen
-                        bu = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - content_list.length * BUFFER_LENGTH))
-                    else
-                        break
-                }
-            }
-            return content_list
-        }
-     */
-    /* 
-        // group="Datei lesen" subcategory=Speicherkarte color=#BF2F2F deprecated=1
-        // block="READ Buffer %filename max Bytes %size" weight=4
-        // filename.defl="ASCII.TXT" size.defl=32
-        export function openlog_read_buffer(filename: string, size: number): Buffer {
-            let buffer_list: Buffer[] = []
-            sendCommandString31(eWriteStringReadString.readFile, filename, false)
-            // gibt Buffer in voller 'size' zurück, nur 32 Byte gültig, danach FF
-            let buffer = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size))
-     
-            // ein leerer Buffer beginnt mit 00, dann folgt 31 mal FF (ist bei DIR anders)
-            // wenn das 1. Byte im Buffer 0x00 ist, ist die Datei zu Ende
-            while (buffer.length > 0 && buffer[0] != 0x00) {// Buffer(0)=00 leere Datei Länge 0
-     
-                // Buffer(Index)=FF end of file
-                let buffer_length = buffer.length
-                for (let offset = 0; offset < buffer.length; offset++) {
-                    if (buffer[offset] == 0xFF) { // sucht im Buffer FF
-                        buffer_length = offset
-                        break // beendet for
-                    }
-                }
-                // den ganzen Buffer (32) oder Teil bis zum FF in Liste sammeln
-                buffer_list.push(buffer.slice(0, buffer_length))
-     
-                if (size - buffer_list.length * BUFFER_LENGTH > 0)
-                    // nächste 32 Byte lesen, wenn size noch nicht erreicht
-                    buffer = pins.i2cReadBuffer(q_i2c_openlog, Math.min(BUFFER_LENGTH, size - buffer_list.length * BUFFER_LENGTH))
-                else
-                    break // beendet while
-            }
-            return Buffer.concat(buffer_list) // alle Buffer in Liste zu einem Buffer zusammenfassen
-        }
-     */
-
     //% group="Datei lesen / löschen" subcategory=Speicherkarte color=#BF2F2F
     //% block="READ Text[] %filename || %delimiter max Länge %size" weight=3
     //% filename.defl="ASCII.TXT"
@@ -331,9 +223,6 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
 
 
     // ========== 
-    enum eWriteString { // Qwiic OpenLog Register Nummern
-        createFile = 6, makeDirectory = 7, changeDirectory = 8, startPosition = 10, openFile = 11, writeFile = 12, syncFile = 17
-    }
 
     //% group="Datei schreiben / anhängen" subcategory=Speicherkarte color=#BF2F2F
     //% block="APPEND %filename Buffer %buffer" weight=4
@@ -442,11 +331,6 @@ Code anhand der original Datenblätter neu programmiert von Lutz Elßner im Juli
         control.waitMicros(50)
     }
 
-    /*  function write1Byte(pADDR: number, pRegister: number, repeat: boolean) {
-         let b = Buffer.create(1)
-         b.setUint8(0, pRegister)
-         i2cWriteBuffer(pADDR, b, repeat)
-     } */
 
 
 } // qwiicopenlog.ts
