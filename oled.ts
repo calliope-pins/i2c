@@ -11,8 +11,16 @@ Datenblatt für alle Displays:
 https://files.seeedstudio.com/wiki/Grove-OLED-Display-1.12-(SH1107)_V3.0/res/SH1107V2.1.pdf
 
 */ {
-    export enum oled_i2c_addr { x3C = 0x3C, x3D = 0x3D }
+    export const enum oled_i2c_addr { x3C = 0x3C, x3D = 0x3D }
     let q_oled_i2c = oled_i2c_addr.x3C
+    //const q_cols = 16
+
+    // 6 Bytes zur Cursor Positionierung vor den Daten + 1 Byte 0x40 Display Data
+    const cOffset = 7 // Platz am Anfang des Buffer bevor die cx Pixel kommen
+    //const cx = 128 // max x Pixel (Bytes von links nach rechts)
+
+    let q_lineBuf: Buffer = null // Buffer.create(cOffset + 16 * 8) // 135
+    let q_rows: oled_pages // = oled_pages.y64
 
     // OLED Display (SH1107) kann nur I²C Write; keine i2cRead-Funktion erforderlich
     function i2c_write_buffer(buffer: Buffer, repeat: boolean = false) {
@@ -20,18 +28,13 @@ https://files.seeedstudio.com/wiki/Grove-OLED-Display-1.12-(SH1107)_V3.0/res/SH1
             basic.showString(toHex(q_oled_i2c, "x"))
     }
 
-    export enum oled_pages {
+    export const enum oled_pages {
         //% block="128x64"
         y64 = 8,
         //% block="128x128"
         y128 = 16
     }
-    let q_rows = oled_pages.y64
-    const q_cols = 16
 
-    // 6 Bytes zur Cursor Positionierung vor den Daten + 1 Byte 0x40 Display Data
-    const cOffset = 7 // Platz am Anfang des Buffer bevor die cx Pixel kommen
-    const cx = 128 // max x Pixel (Bytes von links nach rechts)
 
     // Co Continuation bit(7); D/C# Data/Command Selection bit(6); following by six "0"s
     // CONTROL ist immer das 1. Byte im Buffer
@@ -50,35 +53,12 @@ https://files.seeedstudio.com/wiki/Grove-OLED-Display-1.12-(SH1107)_V3.0/res/SH1
     export function oled_reset(pPages: oled_pages, pInvert = false, pFlip = false, i2c_addr = oled_i2c_addr.x3C) {
         q_rows = pPages
         q_oled_i2c = i2c_addr
+
+        q_lineBuf = Buffer.create(cOffset + 16 * 8) // 135
+
         //if (i2c == oled_i2c_addr.x3D) qPages3D = pPages; else qPages3C = pPages
         //if (pI2C) qI2C = pI2C
         let bu: Buffer
-        // pro Page einen Buffer(7+128) an Array anfügen (push)
-        /*  if (qMatrix.length < pPages) {
-             qMatrix = []
-             qChangedPages = []
-             for (let page = 0; page < pPages; page++) { // Page 0..15 oder 0..7
-                 //basic.showNumber(page)
-                 bu = Buffer.create(cOffset + cx)
-                 bu.fill(0)
- 
-                 // der Anfang vom Buffer 0..6 wird initialisiert und ändert sich nicht mehr; Daten ab Offset 7..135
-                 // Cursor Positionierung an den Anfang jeder Page
-                 bu.setUint8(0, eCONTROL.x80_1Com) // CONTROL+1Command
-                 bu.setUint8(1, 0xB0 | page & 0x0F) // page number 0-7 B0-B7 - beim 128x128 Display 0x0F
-                 // x (Spalte) 7 Bit 0..127 ist immer 0
-                 bu.setUint8(2, eCONTROL.x80_1Com) // CONTROL+1Command
-                 bu.setUint8(3, 0x00) // lower start column address 0x00-0x0F 4 Bit
-                 bu.setUint8(4, eCONTROL.x80_1Com) // CONTROL+1Command
-                 bu.setUint8(5, 0x10) // upper start column address 0x10-0x17 3 Bit
- 
-                 // nach 0x40 folgen die Daten
-                 bu.setUint8(6, eCONTROL.x40_Data) // CONTROL Byte 0x40: Display Data
- 
-                 qMatrix.push(bu) // Array aus 8 oder 16 Buffern je 128 Byte
-                 qChangedPages.push(false)
-             }
-         } */
 
         // Display initialisieren
         let offset = 0
@@ -120,12 +100,14 @@ https://files.seeedstudio.com/wiki/Grove-OLED-Display-1.12-(SH1107)_V3.0/res/SH1
 
     // ========== group="Text" color="#007FFF" subcategory="OLED Display"
 
-    export enum oled_align {
+    export const enum oled_align {
         //% block="linksbündig"
         left,
         //% block="rechtsbündig"
         right
     }
+
+
 
     //% group="Text" color="#007FFF" subcategory="OLED Display"
     //% block="Text Zeile %row von %col bis %end %value || %align" weight=7
@@ -134,42 +116,69 @@ https://files.seeedstudio.com/wiki/Grove-OLED-Display-1.12-(SH1107)_V3.0/res/SH1
     //% align.defl=0
     //% inlineInputMode=inline
     export function oled_write_text(row: number, col: number, end: number, value: any, align?: oled_align) {
-        // if (between(row, 0, q_oled_pages - 1) && between(col, 0, 15)) {
-        let text = convertToText(value) //.substr(0, 16)
-        if (end > q_cols - 1)
-            end = q_cols - 1  // max. Zeilenlänge
-        let len = end - col + 1
-        if (between(row, 0, q_rows - 1) && between(col, 0, q_cols - 1) && between(len, 0, q_cols)) {
+        const max_cols = 16
 
+        //let text = convertToText(value) //.substr(0, 16)
+        if (end > max_cols - 1)
+            end = max_cols - 1  // max. Zeilenlänge 16
+        let len = end - col + 1
+        if (between(row, 0, q_rows - 1) && between(col, 0, max_cols - 1) && between(len, 0, max_cols)) {
+
+            let text = convertToText(value) //.substr(0, 16)
             if (text.length > len)
                 text = text.substr(0, len)
-            else if (text.length < len && align == oled_align.right)
-                text = "                ".substr(0, len - text.length) + text
-            else if (text.length < len)
-                text = text + "                ".substr(0, len - text.length)
+            let pad = len - text.length
+            let leftPad = (align == oled_align.right) ? pad : 0
+
+            //if (text.length > len)
+            //    text = text.substr(0, len)
+            //else if (text.length < len && align == oled_align.right)
+            //    text = "                ".substr(0, len - text.length) + text
+            //else if (text.length < len)
+            //    text = text + "                ".substr(0, len - text.length)
 
 
-            let bu = Buffer.create(cOffset + text.length * 8)
-            bu.fill(0)
+            //let bu = Buffer.create(cOffset + text.length * 8)
+            //q_lineBuf.fill(0)
             // der Anfang vom Buffer 0..6 wird initialisiert und ändert sich nicht mehr; Daten ab Offset 7..135
             // Cursor Positionierung an den Anfang jeder Page
-            bu[0] = x80_1Com // CONTROL+1Command
-            bu[1] = 0xB0 | row & 0x0F // page number 0-7 B0-B7 - beim 128x128 Display 0x0F
+            q_lineBuf[0] = x80_1Com // CONTROL+1Command
+            q_lineBuf[1] = 0xB0 | row & 0x0F // page number 0-7 B0-B7 - beim 128x128 Display 0x0F
             // x (Spalte) 7 Bit 0..127 ist immer 0
-            bu[2] = x80_1Com // CONTROL+1Command
-            bu[3] = (col * 8) & 0x0F  // lower start column address 0x00-0x0F 4 Bit
-            bu[4] = x80_1Com // CONTROL+1Command
-            bu[5] = 0x10 | (col * 8) >> 4 // bu.setUint8(5, 0x10) // upper start column address 0x10-0x17 3 Bit
+            q_lineBuf[2] = x80_1Com // CONTROL+1Command
+            q_lineBuf[3] = (col * 8) & 0x0F  // lower start column address 0x00-0x0F 4 Bit
+            q_lineBuf[4] = x80_1Com // CONTROL+1Command
+            q_lineBuf[5] = 0x10 | (col * 8) >> 4 // upper start column address 0x10-0x17 3 Bit
 
             // nach 0x40 folgen die Daten
-            bu[6] = x40_Data // CONTROL Byte 0x40: Display Data
+            q_lineBuf[6] = x40_Data // CONTROL Byte 0x40: Display Data
 
-            for (let j = 0; j < text.length; j++) {
-                bu.write(cOffset + j * 8,
-                    Buffer.fromUTF8(oled_get5x8char(text.charCodeAt(j)))
-                )
+            // Alle 'len' Zeichenpositionen direkt füllen (ohne String-Padding und ohne Buffer.fromUTF8!)
+            for (let i = 0; i < len; i++) {
+                let ch = 32 // Leerzeichen (ASCII 32)
+                if (i >= leftPad && i < leftPad + text.length) {
+                    ch = text.charCodeAt(i - leftPad)
+                }
+                let glyph = oled_get5x8char(ch) // 5 Zeichen String
+                let base = cOffset + i * 8
+                for (let b = 0; b < 8; b++) {
+                    // Auf dem Calliope liefert charCodeAt(b) direkt das exakte 8-Bit-Byte (0..255)!
+                    q_lineBuf[base + b] = (b < glyph.length) ? glyph.charCodeAt(b) : 0
+                }
             }
-            i2c_write_buffer(bu)
+
+
+            // Nur die tatsächlich benötigte Länge (cOffset + len * 8) per I2C senden!
+            i2c_write_buffer(q_lineBuf.slice(0, cOffset + len * 8))
+
+
+            //for (let j = 0; j < text.length; j++) {
+            //    q_lineBuf.write(cOffset + j * 8,
+            //        Buffer.fromUTF8(oled_get5x8char(text.charCodeAt(j)))
+            //    )
+            //}
+            //i2c_write_buffer(q_lineBuf)
+
             basic.pause(10)
         }
     }
